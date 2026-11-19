@@ -2,6 +2,30 @@
 
 This pilot's sections (most recent first). Replace a section rather than append; history goes in journal.md.
 
+## 2026-11-18 night (6): boosterland -- plan agreed with the user, not started ("do this later"). Farm down.
+
+State: no code change since (5). Defaults 9e37f8ac. The user's question: when to flip engine-off v engine-on, and
+why not let it weathervane? Answer, and the plan:
+- **Weathervaning is the pendulum.** With braking torque Tc against a restoring moment K sin(theta), the first
+  overshoot from release theta0 obeys K(cos th1 - cos th0) = Tc(th0 + th1): from 150 deg, Tc=K/3 -> ~66 deg,
+  Tc=K/2 -> ~40 deg. cap1118b measured 40: the cap already braked at the physical limit. Only a lower release
+  energy helps (smaller theta0, lower q, larger Tc).
+- **Engine-on v engine-off falls out of one continuous law:** throttle during the flip
+  u = max(0, (q * max_theta(moment/q) - Tc) / G), Tc = wheels+RCS+surfaces, G = gimbal torque per throttle, q at the
+  flip. u=0 when the controls beat the air at every angle (high separation, qs_finbooster2 coast at 26.6 km); u>0
+  just enough to keep it a controlled turn on the low separation (qs_fin2live1118 coast at 18.6 km, M1.52, ~4x the
+  density). Flip as early as possible (boostback end): q only rises after. The last ~20-30 deg (K sin th < Tc)
+  weathervane and damp on their own. Every input is measured; no fitted number.
+- **Bug found (blocks it):** `flip_authority` logs `gimbal 0.000 rad/s2 per throttle` on every flight (LOG17930,
+  17979, 17986, 17992). kRPC `Engine.GimbalRange` returns 0 while `gimbalLock` (~/krpc Engine.cs:579), and
+  IDLE_GIMBAL_LOCK locks at throttle 0, and the value is cached once. So the flip law always picks u=0. Likely
+  part of the boostback flip ending in 1-4 s v its planned 10-12.
+
+**Next, in order:** 1. read the gimbal range unlocked (or from the part's ModuleGimbal). 2. log u's inputs at
+coast entry on both saves (expect u=0 on finbooster2, >0 on fin2live1118) before flying. 3. the law as the flip
+throttle at boostback end, the turn's thrust inside the cutoff prediction; A/B on the farm. 4. delete COAST_RATE_CAP
+unless 3 needs it. Propellant cost changes the budget -> re-fly the ascent for a new separation (CLAUDE.md).
+
 ## 2026-11-18 night (5): boosterland -- COAST_RATE_CAP A/B (cap1118b): no gain at the pad, cap sized 10x too small
 
 State: COAST_RATE_CAP=True is still the default (fingerprint 9e37f8ac), unflown live. Committed. Farm up (6).
