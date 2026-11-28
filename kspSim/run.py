@@ -39,11 +39,11 @@ def main():
         fh.write(str(stream))
     log = open(os.path.join(ROOT, "logs", "kspsim%d.log" % args.instance), "a", buffering=1)
     sys.stdout = sys.stderr = log
-    print("kspsim%d up %s rpc %d stream %d" % (args.instance, time.ctime(), rpc, stream))
+    print("kspsim%d up %s port %d" % (args.instance, time.ctime(), rpc))
     world = World()
     if args.save:
         world.load(args.save)
-    server = Server(world, api, rpc, stream, instance_dir=inst,
+    server = Server(world, api, rpc, instance_dir=inst,
                     latency_scale=args.latency_scale)
     api.install_ui(server.sig)
     server.serve_forever()

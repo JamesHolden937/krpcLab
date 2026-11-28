@@ -6,7 +6,7 @@ verbatim (plus the ``Sim`` service below).  So a client cannot tell the stubs
 apart, and every argument is decoded with the type the real server declared.
 
 Class instances cross the wire as uint64 ids.  ``Registry`` hands them out.
-Enumerations are sint32.  kRPC 0.7: a null argument or result is the
+Enumerations are sint32, a stream or an event its uint64 id.  A null argument or result is the
 ``is_null`` flag with no value; an item of a nullable type inside a tuple,
 collection or structure carries a presence bool before its value; a
 structure is the tuple of its fields (``Service.structs`` names them).
@@ -19,7 +19,8 @@ from krpc.decoder import Decoder
 from krpc.encoder import Encoder
 from krpc.types import (Types, ValueType, ClassType, EnumerationType,
                         MessageType, TupleType, ListType, SetType,
-                        DictionaryType, StructType)
+                        DictionaryType, StructType, StreamType, EventType,
+                        clear_type_ids)
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 _TYPES = Types()
@@ -73,7 +74,10 @@ class Signatures:
         services = KRPC.Services()
         services.ParseFromString(raw)
         services.services.append(_sim_service())
+        # Served as recorded; the types are built without the ids, as the
+        # client builds its own (a type is cached by its message's bytes).
         self.services_message = services
+        services = clear_type_ids(KRPC.Services.FromString(services.SerializeToString()))
         register_structs(services)
         self.procs = {}
         for svc in services.services:
@@ -109,6 +113,21 @@ class Signatures:
     def encode_result(self, service, procedure, value):
         enc = self.codecs[(service, procedure)][2]
         return b"" if enc is None else enc(value)
+
+
+def zero(typ):
+    """The empty value of ``typ``: a structure of empty fields."""
+    if isinstance(typ, StructType):
+        return tuple(zero(t) for t in typ.field_types)
+    if isinstance(typ, (ListType, SetType)):
+        return []
+    if isinstance(typ, ValueType):
+        code = typ.protobuf_type.code
+        if code == KRPC.Type.STRING:
+            return ""
+        if code == KRPC.Type.BYTES:
+            return b""
+    return 0
 
 
 def register_structs(services, types=_TYPES):
@@ -153,6 +172,8 @@ def decoder(typ):
              KRPC.Type.BOOL: lambda d: bool(fastpb.dec_uvarint(d)),
              KRPC.Type.STRING: fastpb.dec_string, KRPC.Type.BYTES: fastpb.dec_bytes}[code]
         return lambda d, reg: f(d)
+    if isinstance(typ, (StreamType, EventType)):
+        return lambda d, reg: fastpb.dec_uvarint(d)
     if isinstance(typ, MessageType):
         if typ.python_type is KRPC.ProcedureCall:
             return lambda d, reg: fastpb.parse_call(d)
@@ -197,6 +218,8 @@ def encoder(typ):
         if code == KRPC.Type.BYTES:
             return fastpb.enc_bytes
         raise TypeError("cannot encode %s" % typ)
+    if isinstance(typ, (StreamType, EventType)):
+        return lambda v: fastpb.varint(int(v))
     if isinstance(typ, MessageType):
         return lambda v: v.SerializeToString()
     if isinstance(typ, (TupleType, StructType)):
@@ -227,6 +250,8 @@ def decode(data, typ, registry):
         return Decoder._decode_value(data, _TYPES.sint32_type)
     if isinstance(typ, ValueType):
         return Decoder._decode_value(data, typ)
+    if isinstance(typ, (StreamType, EventType)):
+        return Decoder._decode_value(data, _TYPES.uint64_type)
     if isinstance(typ, MessageType):
         return Decoder.decode_message(data, typ.python_type)
     if isinstance(typ, (TupleType, StructType)):
@@ -257,6 +282,8 @@ def encode(value, typ):
         elif typ.protobuf_type.code == KRPC.Type.BOOL:
             value = bool(value)
         return Encoder._encode_value(value, typ)
+    if isinstance(typ, (StreamType, EventType)):
+        return Encoder._encode_value(int(value), _TYPES.uint64_type)
     if isinstance(typ, MessageType):
         return value.SerializeToString()
     if isinstance(typ, (TupleType, StructType)):

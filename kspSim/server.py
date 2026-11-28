@@ -1,7 +1,8 @@
 """A kRPC server in front of the simulated world.
 
-Speaks the real protocol on two ports, like the game: requests on one, stream
-updates pushed on the other.  Procedures are dispatched to ``api.HANDLERS``;
+Speaks the game's protocol (kRPC 0.8, version 2): one connection a client,
+every message a ``Message``; each request has an id its response copies, and
+stream updates are pushed between the responses.  Procedures are dispatched to ``api.HANDLERS``;
 anything not implemented comes back as an RPC error *and* is appended to
 ``logs/kspsim-missing.txt``, so a new autopilot's first flight lists what it
 still needs instead of failing mysteriously.
@@ -31,8 +32,9 @@ import krpc.schema.KRPC_pb2 as KRPC
 from kspSim import fastpb, protocol, wire
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# kRPC 0.7's wire protocol: the version the handshake and GetStatus report.
-PROTOCOL_VERSION = 1
+# The wire protocol and release the handshake and GetStatus report.
+PROTOCOL_VERSION = 2
+VERSION = "0.8.0"
 
 
 class ClientState:
@@ -40,13 +42,14 @@ class ClientState:
         self.name = name
         self.ident = uuid.uuid4().bytes
         self.streams = {}          # id -> [ProcedureCall, started, last bytes]
-        self.stream_sock = None
+        self.sock = None
+        self.added = []            # stream ids to start once the response is sent
         self.send_lock = threading.Lock()
         self.connected = True
 
 
 class Server:
-    def __init__(self, world, api, rpc_port, stream_port, instance_dir=None,
+    def __init__(self, world, api, port, instance_dir=None,
                  latency_scale=1.0, address="127.0.0.1"):
         self.world = world
         self.api = api
@@ -59,8 +62,7 @@ class Server:
         self.generation = 0
         self.latency_scale = latency_scale
         self.instance_dir = instance_dir
-        self.rpc_port = rpc_port
-        self.stream_port = stream_port
+        self.port = port
         self.address = address
         self.missing = set()
         self._stop = threading.Event()
@@ -194,7 +196,7 @@ class Server:
         """Send every started stream whose value changed, generation last."""
         self.generation += 1
         for client in list(self.clients.values()):
-            if client.stream_sock is None or not client.connected:
+            if client.sock is None or not client.connected:
                 continue
             items = []
             gen_ids = []
@@ -218,13 +220,18 @@ class Server:
         return fastpb.serialize_result(fastpb.Result(
             self.sig.encode_result("Sim", "get_Generation", self.generation)))
 
-    def _send_stream(self, client, update):
-        """``update``: StreamUpdate bytes."""
+    def _send(self, client, message):
+        """``message``: ``Message`` bytes.  Responses and stream updates share
+        the socket."""
         try:
             with client.send_lock:
-                client.stream_sock.sendall(fastpb.frame(update))
+                client.sock.sendall(fastpb.frame(message))
         except OSError:
             client.connected = False
+
+    def _send_stream(self, client, update):
+        """``update``: StreamUpdate bytes."""
+        self._send(client, fastpb.message(fastpb.STREAM_UPDATE, update))
 
     # -- dispatch ---------------------------------------------------------
 
@@ -270,7 +277,7 @@ class Server:
                         fh.write("%s.%s\n" % key)
                 except OSError:
                     pass
-            result.error = ("KRPC", "", str(exc), "")
+            result.error = ("", "", str(exc), "")
         except Exception as exc:                           # noqa: BLE001
             result.error = ("", "", "%s: %s" % (type(exc).__name__, exc),
                             traceback.format_exc())
@@ -295,7 +302,7 @@ class Server:
         if p == "GetServices":
             return self.sig.services_message
         if p == "GetStatus":
-            return KRPC.Status(version="0.7.0", protocol_version=PROTOCOL_VERSION)
+            return self._status()
         if p == "GetClientID":
             return client.ident
         if p == "GetClientName":
@@ -306,13 +313,15 @@ class Server:
             self.world.paused = bool(args[0])
             return None
         if p == "AddStream":
-            # 0.7: AddStream(call) only, and the stream starts at once.
+            # AddStream(call): the stream starts at once, its first update
+            # after the response (the client drops one for an id it has not
+            # been told yet).
             pc = args[0]
             sid = self.next_stream
             self.next_stream += 1
             client.streams[sid] = [pc, False, None]
-            self._start_stream(client, sid)
-            return KRPC.Stream(id=sid)
+            client.added.append(sid)
+            return sid
         if p == "RemoveStream":
             client.streams.pop(args[0], None)
             return None
@@ -323,6 +332,13 @@ class Server:
         if p == "get_Clients":
             return []
         raise NotImplementedError("KRPC.%s is not simulated" % p)
+
+    def _status(self):
+        """``KRPC.ServerStatus``: the version, the rest zero."""
+        typ = self.sig.procs[("KRPC", "GetStatus")][2]
+        status = list(protocol.zero(typ))
+        status[0], status[1] = VERSION, PROTOCOL_VERSION
+        return tuple(status)
 
     def _start_stream(self, client, sid):
         entry = client.streams.get(sid)
@@ -335,12 +351,7 @@ class Server:
         else:
             data = fastpb.serialize_result(self.execute(pc, client))
             entry[2] = data
-        update = fastpb.serialize_stream_update([(sid, data)])
-        # Sent from a thread: the client holds the stream's condition while it
-        # calls StartStream and only then waits, so the update must not race
-        # ahead of the response on a single thread's ordering assumptions.
-        threading.Thread(target=self._send_stream, args=(client, update),
-                         daemon=True).start()
+        self._send_stream(client, fastpb.serialize_stream_update([(sid, data)]))
 
     def _sim(self, call, client):
         p = call.procedure
@@ -358,28 +369,40 @@ class Server:
 
     # -- sockets ----------------------------------------------------------
 
-    def _rpc_conn(self, sock):
+    def _serve(self, sock):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        hello = wire.recv(sock, KRPC.ConnectionRequest)
+        reader = wire.FrameReader(sock)
+        hello = reader.read()
         if hello is None:
             sock.close()
             return
+        hello = KRPC.Message.FromString(hello).connection_request
         client = ClientState(hello.client_name)
+        client.sock = sock
+        reply = KRPC.ConnectionResponse(
+            status=KRPC.ConnectionResponse.OK, client_identifier=client.ident,
+            protocol_version=PROTOCOL_VERSION)
+        if hello.protocol_version != PROTOCOL_VERSION:
+            reply.status = KRPC.ConnectionResponse.WRONG_PROTOCOL_VERSION
+        sock.sendall(wire.frame(KRPC.Message(connection_response=reply)))
+        if reply.status != KRPC.ConnectionResponse.OK:
+            sock.close()
+            return
         with self.lock:
             self.clients[client.ident] = client
-        sock.sendall(wire.frame(KRPC.ConnectionResponse(
-            status=KRPC.ConnectionResponse.OK, client_identifier=client.ident,
-            protocol_version=PROTOCOL_VERSION)))
-        reader = wire.FrameReader(sock)
         try:
             while True:
                 body = reader.read()
                 if body is None:
                     break
+                field, content = fastpb.parse_message(body)
+                if field != fastpb.REQUEST:        # a disconnect
+                    break
+                request_id, calls = fastpb.parse_request(content)
                 results = []
                 advance = None
                 with self.lock:
-                    for call in fastpb.parse_request(body):
+                    for call in calls:
                         if call.service == "Sim" and call.procedure == "AdvanceTo":
                             advance = call
                             continue
@@ -388,7 +411,12 @@ class Server:
                     # Outside the per-call lock so the stream push inside it
                     # is ordered before the response the client waits on.
                     results.append(fastpb.serialize_result(self.execute(advance, client)))
-                sock.sendall(fastpb.frame(fastpb.serialize_response(results)))
+                self._send(client, fastpb.message(
+                    fastpb.RESPONSE, fastpb.serialize_response(results, request_id)))
+                if client.added:
+                    with self.lock:
+                        while client.added:
+                            self._start_stream(client, client.added.pop(0))
         except OSError:
             pass
         finally:
@@ -403,24 +431,6 @@ class Server:
             except OSError:
                 pass
 
-    def _stream_conn(self, sock):
-        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        hello = wire.recv(sock, KRPC.ConnectionRequest)
-        if hello is None:
-            sock.close()
-            return
-        with self.lock:
-            client = self.clients.get(hello.client_identifier)
-        if client is None:
-            sock.sendall(wire.frame(KRPC.ConnectionResponse(
-                status=KRPC.ConnectionResponse.WRONG_TYPE, message="unknown client")))
-            sock.close()
-            return
-        sock.sendall(wire.frame(KRPC.ConnectionResponse(
-            status=KRPC.ConnectionResponse.OK, client_identifier=client.ident,
-            protocol_version=PROTOCOL_VERSION)))
-        client.stream_sock = sock
-
     def _listen(self, port, handler):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -431,7 +441,5 @@ class Server:
             threading.Thread(target=handler, args=(sock,), daemon=True).start()
 
     def serve_forever(self):
-        threading.Thread(target=self._listen, args=(self.stream_port, self._stream_conn),
-                         daemon=True).start()
         threading.Thread(target=self._flow, daemon=True).start()
-        self._listen(self.rpc_port, self._rpc_conn)
+        self._listen(self.port, self._serve)
