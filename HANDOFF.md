@@ -7,7 +7,7 @@ section there, not here.** Only cross-pilot items go here.
 | pilot | file | last worked | where it stands / next |
 |---|---|---|---|
 | boosterland | docs/boosterland/handoff.md | 2026-11-18 22:00 | plan, not started: flip throttle u=max(0,(q*max(M/q)-Tc)/G) at boostback end; first fix gimbal read as 0 (locked); farm down |
-| ascent | docs/ascent/handoff.md | 2026-11-28 | ported to kRPC 0.8.0 MechJeb layout; smoke080c flying |
+| ascent | docs/ascent/handoff.md | 2026-11-28 | 0.8.0 smoke reached orbit (LOG18029); in-flight saves broken by new MiniSystem |
 | recon | docs/recon/handoff.md | 2026-11-18 | QUDRAC flies the mission; blocker: nose slam at main-gear contact; not pushed |
 | airplane | docs/airplane/handoff.md | 2026-11-08 | crash guard deleted; screening batch to re-fly on 4 instances; not pushed |
 | propPitch | docs/propPitch/handoff.md | 2026-11-04 | tip limit + stop-when-still defaults; the user flies it live |
@@ -35,11 +35,17 @@ both verified live); fastclient deleted (PyPy +0.04-0.1 ms client CPU a call); l
 deleted; farm keeps only the TCP server; **WaypointManager stripped: it crashed every flight load** (rc27, rc29).
 Flight loads verified after.
 
-`smoke080b` (11:11) flew nothing: `run.sh` did not start the farm (fixed).
-**In flight:** detachjob `smoke080c` (launched 11:27, done ~11:50): one flight each, `logs/smoke080/run.sh` ->
-`logs/smoke080/{ascent,spaceplane,airplane,propPitch,booster}.txt` (ksp0-4; booster = qs_finbooster4; spaceplane =
-qs_shuttle2_rigoff). On its end: read each result and its LOG; look for RPC errors / AttributeError / a missing
-`rpc per tick` line; compare with recent results (one flight is only a "works" check). Fix breaks, re-fly.
+**Smoke done (11-28, smoke080c/d/e, LOG18025-18037): no kRPC 0.8.0 break found.** ascent to 81 x 79 km orbit
+(LOG18029); spaceplane landed 67 m from runway midpoint, 31/31 parts (LOG18030); propPitch 287.6 m/s, then hit
+terrain (LOG18028); airplane upset at engage, rotor at 25/213 rpm at load, hit the surface in both flights
+(LOG18026, 18032; cause not established); booster ran every phase, no RPC errors, but see below.
+(`smoke080b` flew nothing: farm not started.) `quickfly` needs `--rpc-port/--stream-port`; `--instance` does not set them.
+
+**BLOCKER for in-flight saves: the farm now runs the new MiniSystem** (the live game's, changed 11-25/26:
+F=0.0237, Kerbin sidereal day 19224.9 s, was 21349.47; farmSync copied it today). qs_fin2live1118 loads 383 km
+from the pad; 4/4 destroyed 265-282 km out (LOG18034-37). Results and kspSim models from before are not
+comparable. Open for the user: pin the farm to F=0.2 or remake the reference saves. CLAUDE.md's banner is stale.
+
 Live game and farm moved rc27 -> rc29+ today (farmSync updates the live game even with --check). farmSync refuses
 (exit 3 -> farmlaunch 77) if the farm is up when the live build moved: `testInstances/stop.sh` first. First boot
 after a re-clone "hangs" 120 s a few times while caches build (start.sh recovers).
