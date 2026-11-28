@@ -2,6 +2,11 @@
 
 This pilot's sections (most recent first). Replace a section rather than append; history goes in journal.md.
 
+## 2026-11-28: ascent on kRPC 0.8.0's MechJeb layout (9c34218); smoke flight in smoke080b
+
+`conn.mech_jeb.ascent_guidance` (`.settings`, `.classic_path`, `.pvg_settings`, `ascent_type` enum),
+`utilities.staging`. See ../../HANDOFF.md for the batch.
+
 ## 2026-11-18 evening: ascent -- re-flown on the corrected budget; new fin2 separation
 
 asc-1118 (`logs/rot-asc-1118.txt`, 6 x `qs_stack_fin`, `HANDOFF=booster,SEP_SAVE=fin2sep`): separations 18.5-19.0 km

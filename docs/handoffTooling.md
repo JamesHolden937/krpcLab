@@ -1,5 +1,11 @@
 # Tooling HANDOFF (older cross-cutting sections) -- read when touching launcherMod, the bundle or the farm harnesses
 
+## 2026-11-28: kRPC 0.8.0; farm flight-load crash (WaypointManager)
+
+The farm game exited silently ~7 s after every switch to FLIGHT (process left defunct, no crash text,
+WINEDEBUG=-all). Bisected by moving mod folders aside on four instances: WaypointManager alone. In strip.txt.
+Boot "hangs" after a re-clone are cold caches.
+
 ## 2026-11-18 night (3): start.sh relaunches an instance that hangs at boot (c004501, c30334d)
 
 - **What happened:** cap1118 (boosterland A/B, launched 20:48) never flew. ksp5's game froze 8 s into its boot
