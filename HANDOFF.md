@@ -7,7 +7,7 @@ section there, not here.** Only cross-pilot items go here.
 | pilot | file | last worked | where it stands / next |
 |---|---|---|---|
 | boosterland | docs/boosterland/handoff.md | 2026-11-18 22:00 | plan, not started: flip throttle u=max(0,(q*max(M/q)-Tc)/G) at boostback end; first fix gimbal read as 0 (locked); farm down |
-| ascent | docs/ascent/handoff.md | 2026-11-28 | ported to kRPC 0.8.0 MechJeb layout; smoke080b flying |
+| ascent | docs/ascent/handoff.md | 2026-11-28 | ported to kRPC 0.8.0 MechJeb layout; smoke080c flying |
 | recon | docs/recon/handoff.md | 2026-11-18 | QUDRAC flies the mission; blocker: nose slam at main-gear contact; not pushed |
 | airplane | docs/airplane/handoff.md | 2026-11-08 | crash guard deleted; screening batch to re-fly on 4 instances; not pushed |
 | propPitch | docs/propPitch/handoff.md | 2026-11-04 | tip limit + stop-when-still defaults; the user flies it live |
@@ -35,7 +35,8 @@ both verified live); fastclient deleted (PyPy +0.04-0.1 ms client CPU a call); l
 deleted; farm keeps only the TCP server; **WaypointManager stripped: it crashed every flight load** (rc27, rc29).
 Flight loads verified after.
 
-**In flight:** detachjob `smoke080b` (launched 11:11, ~11:25-11:45): one flight each, `logs/smoke080/run.sh` ->
+`smoke080b` (11:11) flew nothing: `run.sh` did not start the farm (fixed).
+**In flight:** detachjob `smoke080c` (launched 11:27, done ~11:50): one flight each, `logs/smoke080/run.sh` ->
 `logs/smoke080/{ascent,spaceplane,airplane,propPitch,booster}.txt` (ksp0-4; booster = qs_finbooster4; spaceplane =
 qs_shuttle2_rigoff). On its end: read each result and its LOG; look for RPC errors / AttributeError / a missing
 `rpc per tick` line; compare with recent results (one flight is only a "works" check). Fix breaks, re-fly.
