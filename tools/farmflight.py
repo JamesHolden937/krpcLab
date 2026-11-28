@@ -6,6 +6,8 @@ and ``ascent/tools/stackfly.py``: the command (the single-file bundle unless
 flight outlives its harness, and which ``logs/LOG<n>`` the flight wrote.
 """
 import os
+import threading
+import socket
 import re
 import signal
 import subprocess
@@ -69,15 +71,36 @@ HARNESS_CALL_TIMEOUT_S = float(os.environ.get("KRPCLAB_HARNESS_CALL_TIMEOUT",
 def bounded(conn, seconds=None):
     """``conn`` with a timeout on every RPC its harness makes: a game that
     stops answering (a scene stuck loading, the space centre, a dead
-    instance whose socket stays open) raises ``socket.timeout`` after
-    ``seconds`` (``KRPCLAB_HARNESS_CALL_TIMEOUT``, 300 s: longer than a save
-    load) instead of blocking the harness for ever -- the flight's own wall
-    timeout cannot help while the harness itself is stuck in a call before
-    or after it.  The RPC socket only: the stream thread's reads must not
-    time out.  For harness connections, never a flight's."""
-    sock = getattr(getattr(conn, "_rpc_connection", None), "_socket", None)
-    if sock is not None:
-        sock.settimeout(HARNESS_CALL_TIMEOUT_S if seconds is None else seconds)
+    instance whose socket stays open) ends the connection after ``seconds``
+    (``KRPCLAB_HARNESS_CALL_TIMEOUT``, 300 s: longer than a save load), and
+    the call raises ``krpc.error.ConnectionError``, instead of blocking the
+    harness for ever -- the flight's own wall timeout cannot help while the
+    harness itself is stuck in a call before or after it.  kRPC 0.8 reads
+    responses and streams off one socket, so a socket timeout would also
+    time out an idle stream reader: each call is watched instead.  For
+    harness connections, never a flight's."""
+    limit = HARNESS_CALL_TIMEOUT_S if seconds is None else seconds
+    session = getattr(conn, "_session", None)
+    if session is None:
+        return conn                 # an offline test's fake
+    sock = conn._transport._socket
+    inner = session.call
+
+    def cut():
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def call(request, adds_stream):
+        watch = threading.Timer(limit, cut)
+        watch.daemon = True
+        watch.start()
+        try:
+            return inner(request, adds_stream)
+        finally:
+            watch.cancel()
+    session.call = call
     return conn
 
 

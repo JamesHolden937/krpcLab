@@ -35,5 +35,12 @@ missing = sorted(set(want) - set(changed))
 if missing:
     sys.exit("setports: could not find %s in %s (kRPC 0.8 keys)" % (missing, path))
 
-open(path, "w").write("\n".join(lines))
+text = "\n".join(lines)
+# Only the TCP/IP server: a copied WebSockets server keeps one port on every
+# instance, and all but one fail to bind it.
+text = re.sub(r"\n\t*Item\n\t*\{\n(?:(?!\t\tItem\n)[^\n]*\n)*?"
+              r"\t*protocol = ProtocolBuffersOverWebsockets\n"
+              r"\t*settings\n\t*\{\n(?:\t*Item\n\t*\{\n[^{}]*\n\t*\}\n)*"
+              r"\t*\}\n\t*\}", "", text)
+open(path, "w").write(text)
 print("  kRPC   : tcpip_port=%s" % changed["tcpip_port"])

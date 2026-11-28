@@ -88,3 +88,7 @@ VolumetricExplosionFX
 # (throttle 1, propellant present, no flameout): booster flow halved from ~70 s, every ascent stack
 # suborbital (LOG16692/16693; removed on ksp0 2026-11-14: full flow). The farm never thrusts under warp.
 PersistentThrust
+
+# UI only; its flight-scene start killed every farm flight load (2026-11-28, rc27 and rc29: the game exits
+# silently ~7 s after the switch to FLIGHT; removed alone, the load survives).
+WaypointManager

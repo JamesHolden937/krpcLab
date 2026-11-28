@@ -66,7 +66,7 @@ def _connection_name(conn):
     Best effort on purpose: this is a log line, and a log line that raises is
     worse than one that says "unknown".
     """
-    for attempt in (lambda: "%s:%d" % (conn._client._connection.getpeername()[:2]),
+    for attempt in (lambda: "%s:%d" % (conn._transport._socket.getpeername()[:2]),
                     lambda: str(conn.krpc.get_status().version)):
         try:
             return attempt()

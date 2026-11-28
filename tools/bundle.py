@@ -202,7 +202,8 @@ def foreign(sources):
               property, staticmethod, classmethod):
         members(t)
     wanted = {"io", "threading", "logging", "socketserver", "collections",
-              "collections.abc", "enum", "dataclasses", "krpc", "krpc.client",
+              "collections.abc", "enum", "dataclasses", "krpc", "krpc.connection",
+              "krpc.session", "krpc.transport", "krpc.error",
               "krpc.stream", "krpc.event", "krpc.types", "krpc.service"}
     for source in sources:
         for n in ast.walk(ast.parse(source)):

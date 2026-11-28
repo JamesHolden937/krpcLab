@@ -6,9 +6,10 @@ least one game frame of the server's attention, more when the farm is loaded,
 so the first thing to know about a slow tick is how many calls it makes and
 which -- a read that could be a stream, or a write that did not change.
 
-``RpcCounter.install(conn)`` wraps the client's single synchronous entry point
-(``Client._invoke``; streams do not go through it) and attributes every call
-to whatever ``phase`` the loop last set.  ``report()`` is one log line.
+``RpcCounter.install(conn)`` wraps the one point every request passes
+(``conn._session.call``: the service stubs bind ``Connection._invoke`` when
+they are built, so wrapping that sees none of them; stream *updates* do not
+pass it) and attributes every round trip to whatever ``phase`` the loop last set.  ``report()`` is one log line.
 """
 
 import time
@@ -38,39 +39,37 @@ class RpcCounter:
         self._commanded = False
 
     def install(self, conn):
-        inner = conn._invoke
+        session = conn._session
+        inner = session.call
 
-        def invoke(service, procedure, *rest):
+        def call(request, adds_stream):
+            calls = request.calls
+            procedure = (calls[0].procedure if len(calls) == 1
+                         else "batch%d" % len(calls))
             started = time.monotonic()
             try:
-                return inner(service, procedure, *rest)
+                return inner(request, adds_stream)
             finally:
-                row = self.calls.setdefault(self.phase, {}).setdefault(
-                    procedure, [0, 0.0])
-                row[0] += 1
-                row[1] += time.monotonic() - started
-                self._this[procedure] = self._this.get(procedure, 0) + 1
-                self._this_wall += time.monotonic() - started
-                if not self._commanded:
-                    if procedure.startswith(COMMANDS):
-                        self._commanded = True
-                    else:
-                        b = self.before.setdefault(self.phase, {})
-                        b[procedure] = b.get(procedure, 0) + 1
-                        self.before_wall[self.phase] = (
-                            self.before_wall.get(self.phase, 0.0)
-                            + time.monotonic() - started)
-        conn._invoke = invoke
-        conn._rpc_counter = self
+                self._count(procedure, time.monotonic() - started)
+        session.call = call
         return self
 
-    def batched(self, calls):
-        """One round trip carrying ``calls`` (``common.krpcbatch``)."""
+    def _count(self, procedure, wall):
+        """One round trip of ``procedure`` that took ``wall`` s."""
         row = self.calls.setdefault(self.phase, {}).setdefault(
-            "batch%d" % len(calls), [0, 0.0])
+            procedure, [0, 0.0])
         row[0] += 1
-        key = "batch%d" % len(calls)
-        self._this[key] = self._this.get(key, 0) + 1
+        row[1] += wall
+        self._this[procedure] = self._this.get(procedure, 0) + 1
+        self._this_wall += wall
+        if not self._commanded:
+            if procedure.startswith(COMMANDS):
+                self._commanded = True
+            else:
+                b = self.before.setdefault(self.phase, {})
+                b[procedure] = b.get(procedure, 0) + 1
+                self.before_wall[self.phase] = (
+                    self.before_wall.get(self.phase, 0.0) + wall)
 
     def tick_done(self, busy, ut, keep=3):
         """The tick just ended after ``busy`` wall-s: keep it if among the

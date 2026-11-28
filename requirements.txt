@@ -1,1 +1,2 @@
-protobuf>=7.36.2   # krpc itself: kRPC main (0.8.0-dev), built by tools/krpcmain.sh --client
+krpc==0.8.0        # the client and the server mod: tools/krpcSetup.sh
+protobuf>=7.36.2

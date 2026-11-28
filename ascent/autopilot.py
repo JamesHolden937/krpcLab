@@ -60,17 +60,19 @@ DONE = "DONE"
 PROPELLANTS = ("LiquidFuel", "Oxidizer")
 ATM = 101325.0
 
-# KRPC.MechJeb (kRPC main) splits MechJeb's ascent settings over the autopilot
-# and its two paths: each setting not on the autopilot itself, by the
-# autopilot property that holds it.
+# kRPC's MechJeb service is laid out like MechJeb's windows: each ascent
+# setting not on the Ascent Guidance window itself, by the property of it that
+# holds it.
 MJ_OWNER = {
-    "turn_shape_exponent": "ascent_path_classic",
-    "desired_apoapsis": "ascent_path_pvg",
-    "pitch_start_velocity": "ascent_path_pvg",
-    "pitch_rate": "ascent_path_pvg",
+    "turn_shape_exponent": "classic_path",
+    "pitch_start_velocity": "pvg_settings",
+    "pitch_rate": "pvg_settings",
+    "force_roll": "settings",
+    "vertical_roll": "settings",
+    "turn_roll": "settings",
 }
-# Config.ASCENT_TYPE (0 classic, 1 PVG) -> MechJeb 2.15's ascent path index
-ASCENT_PATH_INDEX = {0: 0, 1: 2}
+# Config.ASCENT_TYPE (0 classic, 1 PVG) -> MechJeb.AscentType's member
+ASCENT_TYPE = {0: "classic", 1: "pvg"}
 
 
 def mj_set(obj, k, v):
@@ -550,26 +552,26 @@ class Ascent:
     # -- phases ------------------------------------------------------------
     def run_standby(self, ut):
         if self.autostart or self.gui.start_pressed():
-            a = self.mj.ascent_autopilot
+            a = self.mj.ascent_guidance
             self.mj_settings = self.ascent_settings(self.pad_roll())
             self.apply_settings(a, self.mj_settings)
-            c, g = a.ascent_path_classic, a.ascent_path_pvg
-            a.autostage = False
+            c, g = a.classic_path, a.pvg_settings
+            a.settings.autostage = False
             try:
-                self.mj.staging_controller.enabled = False
+                self.mj.utilities.staging.enabled = False
             except Exception:           # noqa: BLE001
                 pass
             a.enabled = True
-            self.log.event(ut, "mechjeb ascent: type %d, %.0f m (apoapsis "
+            self.log.event(ut, "mechjeb ascent: %s, %.0f m (apoapsis "
                            "%.0f), inc %.1f, pitch from %.0f m/s at %.2f "
                            "deg/s, turn shape %.2f, roll %.1f (pad, vs "
                            "heading %.0f), "
                            "autostage off; status %s"
-                           % (a.ascent_path_index, a.desired_orbit_altitude,
-                              g.desired_apoapsis, a.desired_inclination,
+                           % (a.ascent_type.name, a.desired_orbit_altitude,
+                              a.desired_apoapsis, a.desired_inclination,
                               g.pitch_start_velocity, g.pitch_rate,
                               c.turn_shape_exponent,
-                              a.vertical_roll, self.cfg.ROLL_REF_HEADING_DEG,
+                              a.settings.vertical_roll, self.cfg.ROLL_REF_HEADING_DEG,
                               a.status))
             self.gui.set_start_label("RUNNING")
             self.enter(LAUNCH, ut)
@@ -579,7 +581,8 @@ class Ascent:
         object that holds each is ``MJ_OWNER``'s)."""
         cfg = self.cfg
         return {
-            "ascent_path_index": ASCENT_PATH_INDEX[int(cfg.ASCENT_TYPE)],
+            "ascent_type": getattr(self.mj.AscentType,
+                                   ASCENT_TYPE[int(cfg.ASCENT_TYPE)]),
             "desired_orbit_altitude": float(cfg.ORBIT_ALT_M),
             # PVG (MechJeb 2.15) targets periapsis *and* apoapsis; left at
             # its default, it burned every upper stage to the end -- the
@@ -612,7 +615,7 @@ class Ascent:
         upper stage under a core that is not the one configured at launch
         (the small stack's booster carries the probe core), that core flies
         its own defaults -- a 100 km target, LOG12992-12996."""
-        a = self.mj.ascent_autopilot
+        a = self.mj.ascent_guidance
         off = []
         for k, v in self.mj_settings.items():
             obj = self.mj_owner(a, k)
@@ -782,7 +785,7 @@ class Ascent:
         t0 = time.monotonic()
         stack, cfg = self.stack, self.cfg
         body, frame = self.body, self.frame
-        a = self.mj.ascent_autopilot.ascent_path_classic
+        a = self.mj.ascent_guidance.classic_path
         pad_alt = self.pad_alt
         b_thrust_vac = sum(stack.thrust.values())
         gimbal, fixed = None, 0.0
@@ -882,7 +885,7 @@ class Ascent:
             "needs   : %6.1f t (bb %4.0f + land %3.0f m/s)"
             % (need / 1e3, rec.boostback_dv, rec.landing_dv),
             "reserve : %+6.1f t (ahead %+6.1f)" % (reserve / 1e3, ahead / 1e3),
-            "mj      : %s" % self.mj.ascent_autopilot.status,
+            "mj      : %s" % self.mj.ascent_guidance.status,
         ]
         if state.height < cfg.MIN_ALT_M:
             return
@@ -1026,12 +1029,13 @@ class Ascent:
         if not self.settings_checked:
             self.settings_checked = True
             self.check_settings(ut, "after separation")
-        a = self.mj.ascent_autopilot
+        a = self.mj.ascent_guidance
         try:
-            if self.cfg.MJ_AUTOSTAGE_AFTER_SEP and not a.autostage:
-                a.autostage = True
+            if (self.cfg.MJ_AUTOSTAGE_AFTER_SEP
+                    and not a.settings.autostage):
+                a.settings.autostage = True
                 try:
-                    self.mj.staging_controller.enabled = True
+                    self.mj.utilities.staging.enabled = True
                 except Exception:           # noqa: BLE001
                     pass
             status = a.status
@@ -1150,7 +1154,7 @@ class Ascent:
             # (After separation the limits are the booster's pilot's.)
             self.release_limits()
             try:
-                self.mj.ascent_autopilot.enabled = False
+                self.mj.ascent_guidance.enabled = False
             except Exception:           # noqa: BLE001
                 pass
         self.log.event(ut, "loop rate, game-s per tick / wall-s of work: %s"
