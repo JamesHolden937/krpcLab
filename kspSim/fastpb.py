@@ -10,12 +10,14 @@ so they are read and written here by hand: the same bytes, byte for byte
 cost on either interpreter.  Everything rare (GetServices, Status, the
 connection handshake) still goes through protobuf.
 
-Field numbers (KRPC.proto): Request{calls=1}; ProcedureCall{service=1,
+Field numbers (krpc.proto, kRPC 0.8): Message{request=1, response=2,
+stream_update=3}; Request{calls=1, id=2}; ProcedureCall{service=1,
 procedure=2, arguments=3, service_id=4, procedure_id=5}; Argument{position=1,
-value=2}; Response{error=1, results=2}; ProcedureResult{error=1, value=2};
-Error{service=1, name=2, description=3, stack_trace=4};
-StreamUpdate{results=1}; StreamResult{id=1, result=2}; Tuple/List/Set
-{items=1}; Dictionary{entries=1}; DictionaryEntry{key=1, value=2}.
+value=2, is_null=3}; Response{error=1, results=2, id=3};
+ProcedureResult{error=1, value=2, is_null=3}; Error{service=1, exception=2,
+description=3, stack_trace=4}; StreamUpdate{results=1}; StreamResult{id=1,
+result=2}; Tuple/List/Set{items=1}; Dictionary{entries=1};
+DictionaryEntry{key=1, value=2}.
 """
 import struct
 
@@ -38,7 +40,7 @@ class Call:
 
 class Result:
     """A ProcedureResult: the encoded value, or an error
-    (service, name, description, stack_trace).  ``is_null`` is kRPC 0.7's
+    (service, exception, description, stack_trace).  ``is_null`` is the
     null: the value field left empty and the flag set."""
     __slots__ = ("value", "error", "is_null")
 
@@ -128,7 +130,7 @@ def parse_call(buf):
 
 
 def _parse_argument(buf):
-    """(position, bytes), the bytes None for a 0.7 null (``is_null``)."""
+    """(position, bytes), the bytes None for a null (``is_null``)."""
     position, value, null = 0, b"", False
     pos, end = 0, len(buf)
     while pos < end:
@@ -149,8 +151,8 @@ def _parse_argument(buf):
 
 
 def parse_request(buf):
-    """Request bytes -> [Call]."""
-    calls = []
+    """Request bytes -> (id, [Call])."""
+    ident, calls = 0, []
     pos, end = 0, len(buf)
     while pos < end:
         tag, pos = read_varint(buf, pos)
@@ -159,9 +161,31 @@ def parse_request(buf):
             n, pos = read_varint(buf, pos)
             calls.append(parse_call(buf[pos:pos + n]))
             pos += n
+        elif field == 2 and wire == 0:
+            ident, pos = read_varint(buf, pos)
         else:
             pos = _skip(buf, pos, wire)
-    return calls
+    return ident, calls
+
+
+# The ``Message`` fields this side reads and writes.
+REQUEST, RESPONSE, STREAM_UPDATE = 1, 2, 3
+
+
+def message(field, content):
+    """``Message`` bytes holding ``content`` as ``field``."""
+    return _ld(field, content)
+
+
+def parse_message(buf):
+    """``Message`` bytes -> (field, content); (0, b"") for an empty one."""
+    if not buf:
+        return 0, b""
+    tag, pos = read_varint(buf, 0)
+    if tag & 7 != 2:
+        raise ValueError("Message field of wire type %d" % (tag & 7))
+    n, pos = read_varint(buf, pos)
+    return tag >> 3, buf[pos:pos + n]
 
 
 def serialize_call(call):
@@ -199,9 +223,10 @@ def serialize_result(result):
     return _ld(2, result.value) if result.value else b""
 
 
-def serialize_response(results):
+def serialize_response(results, ident=0):
     """Response bytes from ProcedureResult bytes."""
-    return b"".join(_ld(2, r) for r in results)
+    body = b"".join(_ld(2, r) for r in results)
+    return body + b"\x18" + varint(ident) if ident else body
 
 
 def serialize_stream_update(items):

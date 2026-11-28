@@ -388,24 +388,34 @@ class TestWireCodec(unittest.TestCase):
         c.arguments.add(position=3, value=b"")
         c.arguments.add(position=2, value=bytes(range(200)))
         req.calls.add(service="KRPC", procedure="GetStatus", service_id=3, procedure_id=300)
+        req.id = 300
         raw = req.SerializeToString()
-        calls = fastpb.parse_request(raw)
+        ident, calls = fastpb.parse_request(raw)
+        self.assertEqual(ident, 300)
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0].arguments, [(0, b"\x05"), (3, b""), (2, bytes(range(200)))])
-        self.assertEqual(b"".join(fastpb._ld(1, fastpb.serialize_call(x)) for x in calls), raw)
+        self.assertEqual(b"".join(fastpb._ld(1, fastpb.serialize_call(x)) for x in calls)
+                         + b"\x10" + fastpb.varint(ident), raw)
+        wrapped = KRPC.Message(request=req).SerializeToString()
+        self.assertEqual(fastpb.message(fastpb.REQUEST, raw), wrapped)
+        self.assertEqual(fastpb.parse_message(wrapped), (fastpb.REQUEST, raw))
         for err, val in ((None, b""), (None, b"\x00" * 300), (("KRPC", "", "no", ""), b""),
                          (("", "", "Boom: x", "trace\nline"), b"")):
             r = KRPC.ProcedureResult()
             if val:
                 r.value = val
             if err:
-                r.error.service, r.error.name, r.error.description, r.error.stack_trace = err
+                r.error.service, r.error.exception, r.error.description, r.error.stack_trace = err
             fast = fastpb.serialize_result(fastpb.Result(val, err))
             self.assertEqual(fast, r.SerializeToString())
             resp = KRPC.Response()
             resp.results.append(r)
             resp.results.append(KRPC.ProcedureResult())
-            self.assertEqual(fastpb.serialize_response([fast, b""]), resp.SerializeToString())
+            resp.id = 7
+            body = fastpb.serialize_response([fast, b""], 7)
+            self.assertEqual(body, resp.SerializeToString())
+            self.assertEqual(fastpb.message(fastpb.RESPONSE, body),
+                             KRPC.Message(response=resp).SerializeToString())
             up = KRPC.StreamUpdate()
             up.results.add(id=0).result.CopyFrom(r)
             up.results.add(id=2 ** 40).result.CopyFrom(r)
@@ -458,19 +468,21 @@ class TestWireCodec(unittest.TestCase):
                 return {sample(t.key_type, i): sample(t.value_type, i + 1) for i in range(1, 3)}
             return None
         sig = protocol.Signatures()
+        from krpc.types import StreamType, EventType
         n = 0
         for key, (params, _, ret) in sig.procs.items():
             decs, _, enc = sig.codecs[key]
             for k in range(4):
                 for t, dec in zip(params, decs):
-                    if isinstance(t, MessageType):
+                    if isinstance(t, (MessageType, StreamType, EventType)):
                         continue
                     v = sample(t, k)
                     ref = protocol.encode(v, t)
                     self.assertEqual(protocol.encoder(t)(v), ref, (key, t, v))
                     self.assertEqual(dec(ref, reg), protocol.decode(ref, t, reg), (key, t, v))
                     n += 1
-                if ret is not None and not isinstance(ret, MessageType):
+                if ret is not None and not isinstance(ret, (MessageType, StreamType,
+                                                           EventType)):
                     v = sample(ret, k)
                     self.assertEqual(enc(v), protocol.encode(v, ret), (key, ret, v))
         self.assertGreater(n, 1000)
