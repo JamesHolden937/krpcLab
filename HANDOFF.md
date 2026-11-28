@@ -12,7 +12,7 @@ section there, not here.** Only cross-pilot items go here.
 | airplane | docs/airplane/handoff.md | 2026-11-08 | crash guard deleted; screening batch to re-fly on 4 instances; not pushed |
 | propPitch | docs/propPitch/handoff.md | 2026-11-04 | tip limit + stop-when-still defaults; the user flies it live |
 | spaceplane | docs/spaceplane/handoff.md | 2026-11-01 | APPROACH_BEST_LD deleted; next: fly heavy-1101 |
-| tooling | docs/handoffTooling.md | 2026-11-28 | kRPC 0.8.0 release in; WaypointManager crashed farm flight loads (stripped); kspSim port on branch kspSim080 |
+| tooling | docs/handoffTooling.md | 2026-11-28 | kRPC 0.8.0 smoke done, kspSim port merged; new MiniSystem on farm; WaypointManager crashed farm flight loads (stripped); kspSim port on branch kspSim080 |
 
 Farm state: MiniSystem and Retooled since 2026-11-06 / 11-13 (banner at the top of CLAUDE.md). Retooled flights
 start at LOG16368; earlier ones (stock 1.12.5) are not comparable.
@@ -50,17 +50,23 @@ Live game and farm moved rc27 -> rc29+ today (farmSync updates the live game eve
 (exit 3 -> farmlaunch 77) if the farm is up when the live build moved: `testInstances/stop.sh` first. First boot
 after a re-clone "hangs" 120 s a few times while caches build (start.sh recovers).
 
-**Then, in order:**
-1. kspSim: port is on branch `kspSim080` (worktree `.wt-sim`, 61fccf4, untested): merge to main once the farm is
-   stopped, run `.venv-pypy/bin/python -m unittest` (and CPython), fly one kspSim flight
-   (`logs/kspsim-missing.txt` lists new RPCs it lacks), port or delete `kspSim/tools/krpcproxy.py` (0.7 wire),
-   `tools/services.py --json` lacks the `internal` flag; `services.bin` is already re-recorded from 0.8.0.
-   `kspSim/attitude.py` still models 0.7's autopilot (not ported to #1191/#1348): a known fidelity gap, not a break.
-   Update kspSim/CLAUDE.md (lines ~25, 46, 165-167 name fastclient / 0.7).
-2. `git worktree remove .wt-sim`; mark docs; final commit and push.
-3. Tell the user: live game's START SCRIPT / panel under the release unexercised; `~/.cache/bazel` (17 GB),
-   `~/bazelisk` and `.krpc070/` are no longer needed (theirs to delete); live game may also hit the
-   WaypointManager crash (unknown: only the stripped farm copy was seen).
+**kspSim port merged (443b31c); 862 tests pass on PyPy and CPython** (fixed one test sample: uint32 got 2^40).
+
+**Next, in order:**
+1. **Ask the user (open):** pin the farm to the old MiniSystem F=0.2 (`~/minisystem/backups/` has older patches;
+   farmSync copies the live game's `GameData/MiniSystem`, so a pin needs an override there), or adopt F=0.0237 and
+   remake the in-flight reference saves. Booster work waits on it (re-fly qs_fin2live1118 against cap1118b after).
+2. One kspSim flight, not yet flown: `detachjob start simsmoke -- farmlaunch -- ./kspSim/tools/simfly.sh qs_shuttle2 1 1`
+   (farm down; the model predates the new MiniSystem, so this only checks the 0.8 protocol).
+   `logs/kspsim-missing.txt` lists RPCs the sim lacks; port or delete `kspSim/tools/krpcproxy.py` (0.7 wire);
+   `tools/services.py --json` lacks the `internal` flag; `kspSim/attitude.py` still models 0.7's autopilot;
+   kspSim/CLAUDE.md still says "Broken since 2026-11-14" and names fastclient / 0.7.
+3. `git worktree remove .wt-sim`; update CLAUDE.md's MiniSystem banner after step 1; docs/airplane: the upset at
+   engage (rotor 25/213 rpm, LOG18026/18032; 11-06 flights read ~70 rpm, spd 155 v 117) is unexplained.
+4. Tell the user: live game's START SCRIPT / panel under the release unexercised; `~/.cache/bazel` (17 GB),
+   `~/bazelisk`, `.krpc070/` no longer needed (theirs to delete); WaypointManager may crash the live game too
+   (only seen on the stripped farm copy). The 11:15 relay task never sent its message (its session stalled at
+   send_message, probably a permission prompt); `batchHooks` notify-send times out.
 
 ## Traps from before (still true)
 

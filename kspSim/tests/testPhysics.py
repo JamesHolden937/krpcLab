@@ -452,7 +452,7 @@ class TestWireCodec(unittest.TestCase):
                 if code in (KRPC.Type.SINT32, KRPC.Type.SINT64):
                     return (-300, 0, 1, 2 ** 30)[k % 4]
                 if code in (KRPC.Type.UINT32, KRPC.Type.UINT64):
-                    return (0, 1, 300, 2 ** 40)[k % 4]
+                    return (0, 1, 300, 2 ** (40 if code == KRPC.Type.UINT64 else 31))[k % 4]
                 if code == KRPC.Type.BOOL:
                     return bool(k % 2)
                 if code == KRPC.Type.STRING:
