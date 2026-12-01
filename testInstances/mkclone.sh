@@ -50,7 +50,7 @@ export -f unshare
 find "$DIR/GameData" -type f \
      \( -name '*.cfg' -o -name '*.json' -o -name '*.txt' -o -name '*.version' \) \
      -exec bash -c 'unshare "$0"' {} \;
-for f in "$DIR/settings.cfg" "$DIR/Physics.cfg" "$DIR/buildID64.txt"; do unshare "$f"; done
+for f in "$DIR/settings.cfg" "$DIR/Physics.cfg" "$DIR/buildID64.txt" "$DIR/timescale.txt"; do unshare "$f"; done
 find "$DIR/saves" "$DIR/Ships" -type f -exec bash -c 'unshare "$0"' {} \;
 # The tracked reference saves (../saves/), not whatever base/ copied from the
 # live install -- see syncSaves.sh for why clones must not drift.
