@@ -8,7 +8,9 @@ TAG=$1; C=$2; shift 2
 ARMS=("$@"); NA=${#ARMS[@]}
 cd "$(dirname "$0")/../.."
 for (( c=0; c<C; c++ )); do
-  if [ $c -gt 0 ]; then (cd testInstances && ./stop.sh >/dev/null 2>&1; ./start.sh >/dev/null 2>&1); fi
+  if [ $c -gt 0 ]; then
+    kspfarm stop ksp{0..5} && kspfarm start ksp{0..5} || { echo "farm restart failed before cycle $c" >&2; exit 1; }
+  fi
   ROT=()
   for (( k=0; k<NA; k++ )); do ROT+=("${ARMS[$(( (k + 2*c) % NA ))]}"); done
   spaceplane/tools/rotfly.sh "0 1 2 3 4 5" 2 logs/rot-$TAG-c$c.txt "$PWD" "${ROT[@]}"

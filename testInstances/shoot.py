@@ -5,7 +5,8 @@
 rendering, HUD included -- the altimeter and the speed in the frame are a
 check on the log.  Run the instance at a resolution worth looking at
 (ksp6: ``SCREEN_RESOLUTION_*`` in its settings.cfg, which beats ``RES``,
-and ``RES=960x540 ./start.sh 6``) and the flight at a low time scale.
+and ``kspfarm set ksp6 --res 960x540``
+before ``kspfarm start ksp6``) and the flight at a low time scale.
 
 (F1 sent over XTEST into the instance's nested Xwayland does not reach the
 game under Wine; that was tried first.)

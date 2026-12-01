@@ -8,7 +8,7 @@
 #   3. if they differ (or --force), and no farm instance is running, rebuilds the farm from the live game
 #      (KSP-UI's kspui/ is compared by its own instances and rebuilt even when base/ is in sync):
 #      base/ (mkbase.sh), the launcher mod, every existing krpclab/ksp<n> (mkclone.sh, prefixes kept),
-#      vse/base + vse0 (KSP-VSE mkfarm.sh), minisystem/mini0 if present. The old copies go to $KSPFARM/.prev/
+#      minisystem/mini0 if present. The old copies go to $KSPFARM/.prev/
 #      (one generation kept; the one before is deleted).
 #      kspui/base + uix0 (KSP-UI tools/farm/mkfarm.sh), then viz0 (mkviz.sh) if present; results/ and prefix0 stay.
 #      A failed kspui rebuild restores the old copies and does not fail the sync.
@@ -81,17 +81,20 @@ if [ $main_stale = 0 ]; then sync_ui; exit 0; fi
 
 t0=$(date +%s)
 log "rebuilding the farm ${farm:-} -> $live; old copies -> $PREV/${farm:-unknown}"
-rm -rf "$PREV"; mkdir -p "$PREV/${farm:-unknown}/krpclab" "$PREV/${farm:-unknown}/vse" "$PREV/${farm:-unknown}/minisystem"
+rm -rf "$PREV"; mkdir -p "$PREV/${farm:-unknown}/krpclab" "$PREV/${farm:-unknown}/minisystem"
 OLD="$PREV/${farm:-unknown}"
 fail() { log "FAILED: $*. The old farm is in $OLD (move it back to restore it)."; exit 1; }
 
 clones=(); for d in "$KSPFARM"/krpclab/ksp[0-9]*; do [ -d "$d" ] && clones+=("${d##*/ksp}"); done
 [ -d "$KSPFARM/base" ] && mv "$KSPFARM/base" "$OLD/base"
 for n in "${clones[@]}"; do mv "$KSPFARM/krpclab/ksp$n" "$OLD/krpclab/"; done
-for d in base vse0 stockMods; do [ -e "$KSPFARM/vse/$d" ] && mv "$KSPFARM/vse/$d" "$OLD/vse/"; done
 mini=0; [ -d "$KSPFARM/minisystem/mini0" ] && { mini=1; mv "$KSPFARM/minisystem/mini0" "$OLD/minisystem/"; }
 
 "$HERE/mkbase.sh" >/dev/null || fail "mkbase.sh"
+# saves/default's own files (persistent.sfs, AddOns) came from the live game, which may no longer have that save.
+if [ -d "$OLD/base/saves/default" ] && [ ! -d "$KSPFARM/base/saves/default" ]; then
+  cp -a "$OLD/base/saves/default" "$KSPFARM/base/saves/default"
+fi
 log "base built ($(ver "$KSPFARM/base"))"
 for n in "${clones[@]}"; do
   rm -f "$HERE/ksp$n"            # the testInstances/ksp<n> symlink; mkclone makes it again
@@ -100,9 +103,6 @@ for n in "${clones[@]}"; do
 done
 log "krpclab clones built: ${clones[*]}"
 "$HERE/../launcherMod/build.sh" >/dev/null || fail "launcherMod/build.sh"
-if [ -x "$HOME/KSP-VSE/tools/farm/mkfarm.sh" ]; then
-  "$HOME/KSP-VSE/tools/farm/mkfarm.sh" >/dev/null || fail "KSP-VSE mkfarm.sh"; log "vse rebuilt"
-fi
 if [ $mini = 1 ]; then
   "$HOME/minisystem/tools/farm/mkfarm.sh" >/dev/null || fail "minisystem mkfarm.sh"; log "minisystem mini0 rebuilt"
 fi

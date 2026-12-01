@@ -64,7 +64,7 @@ plus zram). You need:
 - [`umu-run`](https://github.com/Open-Wine-Components/umu-launcher) and a
   GE-Proton in `~/.steam/root/compatibilitytools.d/` (the newest one is used)
 - `kwin_wayland`, which gives each instance its own invisible
-  `--virtual` compositor. `gamescope` is only needed for `spawn.sh`/`run-ksp.sh`
+  `--virtual` compositor. `kspfarm` (`~/kspfarm-cli`) does the launching
 - `mcs` (Mono) to build the two farm plugins, `tar`, `ss`, `systemd-inhibit`
 - Python 3 with a venv. `./run.sh` creates `.venv` on first use. PyPy is
   optional but about 7x faster for the test suite:
@@ -110,10 +110,9 @@ above and `collisionSpySrc/`) with `mcs` (mono) against your own
 
 ```bash
 ./nosleep.sh start          # a suspend mid-batch reads as a crash
-./start.sh                  # instances 0-5; returns when every port is up
-./watchdog.sh start         # optional: restart any instance that dies
+kspfarm start ksp{0..5}     # returns when every port is up; restarts crashed games
 ...                         # fly: see spaceplane/CLAUDE.md, boosterland/CLAUDE.md
-./stop.sh
+kspfarm stop --all
 ./nosleep.sh stop
 ```
 

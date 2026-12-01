@@ -41,7 +41,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "testInstances"))
 import batchHooks as bh  # noqa: E402
 
-LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "farmlaunch-kspfarm.lock")
+LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "farmlaunch-kspfarm.lock.batch")  # the batch's note
 CODE_EXT = (".py", ".sh", ".cs", ".cfg", ".craft", ".sfs")
 CONTEXT_LIMIT = int(os.environ.get("KRPCLAB_CONTEXT_LIMIT", "100000"))   # tokens
 # A Bash command that starts a farm batch (farmlaunch refuses from a session
@@ -90,7 +90,7 @@ def farm_state():
     if h:
         s += " A batch holds the farm: %s since %s." % (h[3][:120], h[1])
     else:
-        s += " No batch running: restart it (testInstances/stop.sh && ./start.sh) before the first comparison."
+        s += " No batch running: restart it (kspfarm stop ksp0 && kspfarm start ksp{0..5}) before the first comparison."
     return s
 
 
@@ -113,8 +113,8 @@ def bash(inp):
     cmd = (inp.get("tool_input") or {}).get("command", "")
     if SUITE.search(cmd) and bh.game_pids():
         deny("The offline suite beside a running farm is killed by memory pressure (six instances already "
-             "put 8-13 GB into zram). Stop the farm (cd testInstances && ./stop.sh), run the suite, then "
-             "restart the farm (./start.sh) and fly. If a batch holds the farm, run the suite after it ends.")
+             "put 8-13 GB into zram). Stop the farm (kspfarm stop --all), run the suite, then "
+             "restart the farm (kspfarm start ksp{0..5}) and fly. If a batch holds the farm, run the suite after it ends.")
 
 
 def edit(inp):

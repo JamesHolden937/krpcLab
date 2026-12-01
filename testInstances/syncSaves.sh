@@ -57,10 +57,13 @@ case "$cmd" in
   push)
     for n in $(instances "$@"); do
       dst="$HERE/ksp$n/saves/default"
-      [ -d "$dst" ] || { echo "no $dst" >&2; continue; }
+      # A clone has no saves/default unless base/ had one (the live game stopped having one, 2026-11-30), so make it.
+      [ -d "$HERE/ksp$n" ] || { echo "no instance ksp$n" >&2; failed=1; continue; }
+      mkdir -p "$dst" || { failed=1; continue; }
       cp --remove-destination -p "$SAVES"/*.sfs "$SAVES"/*.loadmeta "$dst/"
       echo "ksp$n: $(ls "$SAVES"/*.sfs | wc -l) saves"
-    done ;;
+    done
+    exit "${failed:-0}" ;;
   pull)
     n="${1:?usage: syncSaves.sh pull N NAME ...}"; shift
     [ $# -gt 0 ] || { echo "usage: syncSaves.sh pull N NAME ..." >&2; exit 2; }

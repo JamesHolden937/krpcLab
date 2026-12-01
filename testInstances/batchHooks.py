@@ -61,8 +61,14 @@ def pgrepf(pat):
 
 
 def game_pids():
-    return [int(l.split()[0]) for l in pgrepf(r"KSP_x64\.exe")
-            if "krpclab" in l.lower() or "testinstances" in l.lower()]
+    # The game's argv[0] is the Windows path of the exe; the umu/Proton wrappers carry it only as a later
+    # argument, and counting them reported 36 games for six (2026-12-01).
+    found = []
+    for l in pgrepf(r"KSP_x64\.exe"):
+        pid, argv0 = (l.split() + [""])[:2]
+        if argv0.endswith("KSP_x64.exe") and ("krpclab" in argv0.lower() or "testinstances" in argv0.lower()):
+            found.append(int(pid))
+    return found
 
 
 def boot_time():
@@ -170,7 +176,7 @@ def pre():
         if old:
             warn.append("FARM NOT RESTARTED since the last batch ended (%s): %d game(s) older than "
                         "that; swap biases results round by round -- for a comparison, "
-                        "cd testInstances && ./stop.sh && ./start.sh first" % (hhmm(last_end), len(old)))
+                        "kspfarm stop ksp0 && kspfarm start ksp{0..5} first" % (hhmm(last_end), len(old)))
     # uncommitted code in the tree the batch flies
     tree = batch_tree()
     r = subprocess.run(["git", "-C", tree, "status", "--porcelain", "--untracked-files=no"],

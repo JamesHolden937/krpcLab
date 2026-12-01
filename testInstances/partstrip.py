@@ -9,7 +9,7 @@ Measured alone on ksp6 (docs/testInstances.md, "Pruning"): peak RSS+swap
 5.26 -> 4.74 GB, flying qs_finbooster2 the same.
 
     ./partstrip.py 6 --dry-run      # what it would do
-    ./partstrip.py 6                # do it (start.sh runs this before every launch)
+    ./partstrip.py 6                # do it (prune.sh, ksp<n>'s kspfarm pre-start, runs this)
     ./partstrip.py 6 --undo         # back to the full clone
     ./partstrip.py 6 --report       # the keep-list
 

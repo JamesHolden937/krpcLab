@@ -174,5 +174,5 @@ say ""
 say "Done.  Next:"
 say "  ./run.sh                    # in-game launcher (start KSP with kRPC first)"
 say "  .venv/bin/python -m unittest   # offline tests, no KSP needed"
-[ "$FARM" -gt 0 ] && say "  cd testInstances && ./start.sh   # bring the farm up (docs/farmSetup.md)"
+[ "$FARM" -gt 0 ] && say "  kspfarm start ksp{0..$((FARM - 1))}   # bring the farm up (docs/farmSetup.md)"
 exit 0

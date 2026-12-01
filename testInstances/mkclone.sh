@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# mkclone.sh <n> -- make instance ksp<n>, its wine prefix, and its launcher.
+# mkclone.sh <n> -- make instance ksp<n> and its wine prefix, and register it with kspfarm (which launches it).
 #
 # The clone is hardlinked against base/, then every file KSP might rewrite in
 # place has its link broken back into a private copy.  A clone therefore costs
@@ -74,74 +74,6 @@ else
   mkdir -p "$REALPREFIX" && ln -s "$REALPREFIX" "$PREFIX"
 fi
 
-# --- launcher -------------------------------------------------------------
-cat > "$DIR/run-ksp.sh" <<LAUNCH
-#!/usr/bin/env bash
-# Launch this instance.  Env knobs:
-#   BACKEND=headless|sdl|none  (default headless -- and it must stay that way
-#                               for unattended runs; see below)
-#   FPS=<n>                    (default 60)
-#   RES=<w>x<h>                (default 640x360)
-#
-# headless gives this instance its own gamescope compositor and its own virtual
-# output, where it is the only window and so is always focused.  That is not a
-# cosmetic choice: Unity stops calling Update() on an unfocused window, and
-# KSP's asset loading, scene transitions and dialogs are all frame-driven, so
-# an unfocused instance stops making progress altogether.  Several instances as
-# ordinary windows in one desktop session cannot all be focused, so all but one
-# would hang.  See keepNotes.md.
-#
-# sdl and none put a real window in your session; use them to watch one
-# instance, not to run several.
-#   FPS=<n>                (default 60)
-#   RES=<w>x<h>            (default 640x360)
-#
-# Note there is no -single-instance: that flag is exactly what stops the
-# normal launcher from running two copies at once.
-set -euo pipefail
-
-DIR="$DIR"
-PREFIX="$PREFIX"
-COMPAT="\$HOME/.steam/root/compatibilitytools.d"
-PROTONPATH="\$(ls -d "\$COMPAT"/GE-Proton* 2>/dev/null | sort -V | tail -n1)"
-[ -n "\$PROTONPATH" ] || { echo "no GE-Proton in \$COMPAT" >&2; exit 1; }
-
-RES="\${RES:-640x360}"
-W="\${RES%x*}"; H="\${RES#*x}"
-
-export __GL_SHADER_DISK_CACHE=1
-export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
-export __GL_SHADER_DISK_CACHE_PATH="\$PREFIX/nvcache"
-export DXVK_STATE_CACHE=1
-export DXVK_STATE_CACHE_PATH="\$PREFIX"
-export WINEDEBUG=-all
-export ENABLE_GAMESCOPE_WSI=0     # explicit-sync semaphores crash on NVIDIA
-export GAMEID=0
-export PROTONPATH
-export WINEPREFIX="\$PREFIX"
-export STORE=none
-mkdir -p "\$__GL_SHADER_DISK_CACHE_PATH"
-
-cd "\$DIR"
-
-KSP_ARGS=(
-  -force-d3d11
-  -screen-fullscreen 0 -popupwindow
-  -screen-width "\$W" -screen-height "\$H"
-)
-
-if [ "\${BACKEND:-headless}" = none ]; then
-  exec umu-run "\$DIR/KSP_x64.exe" "\${KSP_ARGS[@]}"
-fi
-
-exec gamescope \\
-  --backend "\${BACKEND:-headless}" \\
-  -W "\$W" -H "\$H" -w "\$W" -h "\$H" \\
-  -r "\${FPS:-60}" \\
-  -- umu-run "\$DIR/KSP_x64.exe" "\${KSP_ARGS[@]}"
-LAUNCH
-chmod +x "$DIR/run-ksp.sh"
-
 # Part textures are not physics: drop them from the clone (its own hardlinks
 # only; base/ keeps them).  2026-10-02: GameData 2.4 -> 1.1 GB, boots in 40 s,
 # flies the bench as before; RSS ~unchanged at TEXTURE_QUALITY 3.
@@ -158,5 +90,8 @@ rm -rf "$DIR/GameData/KSPCommunityFixes/PluginData/TextureCache"
 printf '%s\n' "$RPC" > "$DIR/.rpc_port"
 printf '%s\n' "$STREAM" > "$DIR/.stream_port"
 
-echo "  disk   : $(du -sh --exclude=PluginData "$DIR" | cut -f1) private (+ hardlinks into base/)"
-echo "  launch : $DIR/run-ksp.sh"
+echo "  disk   : $(du -sh --exclude=PluginData "$REALDIR" | cut -f1) private (+ hardlinks into base/)"
+# Registration is by path, so a re-clone keeps it; a new number is adopted here.
+kspfarm info "ksp$N" >/dev/null 2>&1 || kspfarm adopt "$REALDIR" --prefix "$REALPREFIX" >/dev/null
+kspfarm set "ksp$N" --pre-start "$HERE/prune.sh" >/dev/null
+echo "  launch : kspfarm start ksp$N"

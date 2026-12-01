@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 >   stripped. It brings its own patches, e.g. solar panels.
 > - Farm results from before 2026-11-06 are not comparable with later ones.
 > - kspSim models probed before then are stale: re-probe (`kspSim/world.py` warns).
-> - The live game (`~/KSP-Retooled`, KSP Retooled 1.13 on Unity 6.7 since 2026-11-13) runs MiniSystem too; KSP-VSE's `vse/` instance is stock.
+> - The live game (`~/KSP-Retooled`, KSP Retooled 1.13 on Unity 6.7 since 2026-11-13) runs MiniSystem too.
 > - Install: `testInstances/miniSystem.sh`; back to stock: `testInstances/miniSystem.sh --stock`. Design: `~/minisystem/CLAUDE.md`.
 
 
@@ -168,11 +168,13 @@ rather than a stored plan.
 # **Starting, stopping and restarting the farm never needs permission.**
 # It is the measuring instrument, it is always OK to bring up or take down,
 # and a session that flies nothing measures nothing.  Standing procedure:
-# `cd testInstances && ./start.sh` (six, 0-5; it returns
-# when every port is up, relaunching boot crashes), fly; `./stop.sh` when the
-# suite has to run or the session ends (exit 1 = something survived it).
-# Every batch script runs under farmlaunch (testInstances/farmGuard.sh): exit 75
-# = another batch holds the farm (launch after its notice, never a wait loop on
+# `kspfarm start ksp{0..5}` (the `kspfarm` CLI, skill `kspfarm`: returns when
+# every port is up, relaunching boot crashes and, later, crashed games), fly;
+# `kspfarm stop --all` when the suite has to run or the session ends.  An idle
+# lease stops itself after 30 min (`--ttl 2h` if you will be away).
+# Every batch script runs under farmlaunch (testInstances/farmGuard.sh); it runs
+# beside your own leases and may restart them.  Exit 75 = another batch or
+# another session's lease holds the farm (launch after its notice, never a wait loop on
 # its name); 124 = no LOG<n> within 900 s.  Never wait for the bundle or the
 # post-commit hook: bundle.ensure() waits on its lock.
 #
@@ -181,11 +183,11 @@ rather than a stored plan.
 # Harness defaults: PyPy (PYPY=0 / --cpython for CPython), time-scale
 # ceiling 20, six instances.
 cd testInstances && ./mkbase.sh        # build a stripped KSP copy into ~/kspfarm/base (once, ~7.5 GB)
-./mkclone.sh 0 && ./kwinRun.sh 0       # an unattended instance, invisible
+./mkclone.sh 0 && kspfarm start ksp0   # an unattended instance, invisible
 ./syncSaves.sh check                   # do the instances fly the reference saves?
 ./syncSaves.sh push                    # ... make them
-./watchdog.sh start                    # restart any instance that dies
-./stop.sh                              # stop them all (and the watchdog)
+kspfarm status --resources             # who holds the farm, memory per instance
+kspfarm stop --all                     # stop your instances
 ```
 
 **Every autopilot flies from `dist/krpcLab.py`**, the single-file bundle (`tools/bundle.py`): `run.sh`, the launcher's buttons and the farm harnesses rebuild it when a source is newer and run it, and the `post-commit` hook in `tools/githooks` rebuilds it on every commit (`run.sh` sets `core.hooksPath`), then, when the farm is down, runs the offline suite against it in the background; `.git-bundle-error.log` appears in the root if either fails, and the session is told. Minified plain text, never compressed; a name any test or shell script could reach stays. `tools/bundle.py --suite` runs the offline tests against it. Every farm harness starts its flight through `tools/farmflight.py`; `--tree` flies the modules instead. How it is minified: [docs/bundle.md](docs/bundle.md).
@@ -209,7 +211,7 @@ need no third-party packages.
 - `base/` is `~/kspfarm/base`, and the instances `ksp<n>` and `prefix<n>` are in `~/kspfarm/krpclab/`.
 - **KSP Retooled 1.13 (Unity 6.7) since 2026-11-13**, like the live game; earlier farm results are not
   comparable. Plugins compile against `~/kspfarm/stockref` (stock 1.12.5), never `base/`. The game process
-  is named `Unity Main Thre`: use `procs.sh` (`game_pid`, `game_count`), not `pgrep -x KSP_x64.exe`.
+  is named `Unity Main Thre`: ask `kspfarm status` / `kspfarm logs ksp<n>`, never `pgrep -x KSP_x64.exe`.
 - `testInstances/{base,ksp<n>,prefix<n>}` are symlinks to them, so every path in this repo still
   works. `mkbase.sh` and `mkclone.sh` create the real directories there plus the links.
   `KSPFARM=<dir>` moves the farm.

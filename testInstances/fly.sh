@@ -18,7 +18,7 @@ RPC="$(cat "$DIR/.rpc_port")"
 STREAM="$(cat "$DIR/.stream_port")"
 
 ss -ltn 2>/dev/null | grep -q ":$RPC" || {
-  echo "ksp$N is not listening on $RPC -- start it with $DIR/run-ksp.sh" >&2
+  echo "ksp$N is not listening on $RPC -- kspfarm start ksp$N" >&2
   exit 1
 }
 

@@ -287,6 +287,8 @@ Two things did come out of the detour and are worth keeping:
 
 ## Choosing a backend
 
+(2026-12-01: history. `kwinRun.sh` and `run-ksp.sh` are gone; the `kspfarm` CLI launches, under nested KWin.)
+
 `kwinRun.sh <n>` is the launcher for unattended runs: it puts each instance in
 its own `kwin_wayland --virtual` compositor, which has no visible output and no
 contention with anything else on the desktop, so several can run at once.

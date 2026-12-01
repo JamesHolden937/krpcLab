@@ -67,12 +67,13 @@ which an off-screen instance can never click. The stall is silent — no error,
 no CPU, no log line. Before bisecting a mod list for a hang, diff
 `GameData/*/PluginData` against the live install.
 
-`kwinRun.sh N` runs an instance inside its own `kwin_wayland --virtual`
-compositor: no visible window, no display contention. `run-ksp.sh N`
-(gamescope, `BACKEND=sdl|headless|none`) is for watching one interactively.
-`start.sh` launches each in its own `systemd-run --user --scope`.
-It then waits until every named port is open, relaunching any instance that
-crashes at boot (up to 3 times; `START_WAIT=0` returns at once). About one boot
+**Launching is the `kspfarm` CLI's job since 2026-12-01** (`kspfarm help`, `~/kspfarm-cli`); `start.sh`,
+`stop.sh`, `watchdog.sh`, `kwinRun.sh`, `spawn.sh` and `procs.sh` are deleted. Older sections that name them
+record what was learned with them. It runs each instance in its own `kwin_wayland --virtual` compositor and
+systemd scope (no visible window), waits for every kRPC port, relaunches boot crashes and hangs, and relaunches
+a game that crashes later (3 times per lease; logs in `~/kspfarm/.kspfarm/crashes/`). Not carried over: the
+watchdog's frozen-game-clock warning and its VRAM log line; a game frozen after boot is not detected.
+About one boot
 in twenty-five crashes natively in DXVK's `d3d11.dll` just after "Preloading
 Asset Bundle Definitions" (Player.log: `Crash!!!` and a d3d11 stack; KSP.log
 ends on a ReStock "Removing ..." line). The game exits and its compositor
@@ -356,7 +357,7 @@ the direction you were hoping for.
 
 ### Pruning: an instance keeps only what its vehicles use (2026-11-14)
 
-`start.sh` runs `partstrip.py N` before it launches each instance (`PRUNE=0`
+`prune.sh` (each instance's kspfarm pre-start) runs `partstrip.py N` before every launch (`--env PRUNE=0`
 boots the full clone; `partstrip.py N --undo` restores it from `base/`). Each
 run relinks the clone from `base/`, derives the keep-list afresh from
 `saves/*.sfs`, `saves/craft/` and the clone's `saves/default/`, then:
@@ -498,18 +499,9 @@ a flight in the air simply stops producing telemetry and the loop sits on it
 until its timeout, which for `quickglide.py` is an hour. So supervision is
 kept separate from diagnosis.
 
-```bash
-./watchdog.sh start          # supervise every instance, restart what dies
-./watchdog.sh status         # who is up, and the last few restarts
-./watchdog.sh stop           # (also done by a bare ./stop.sh)
-```
+(2026-12-01: `watchdog.sh` is gone; `kspfarm start` leases restart crashed games, see the top of this file.)
 
-It polls "process alive *and* port listening", relaunches through `stop.sh N`
-so the compositor corpse is cleared first, and writes the positive check's
-verdict into `watchdog.log` at the moment it is still findable. A booting
-instance is not a dead one, so nothing is judged until `WATCHDOG_BOOT_GRACE`
-(480 s) after its launch. What it does **not** do is save the flight that was
-in the air; it saves the farm, and the next batch.
+It polled "process alive *and* port listening" and wrote the positive check's verdict into its log.
 
 Two bugs it found in its first minute, both worth keeping in mind before
 writing anything else that stops an instance:

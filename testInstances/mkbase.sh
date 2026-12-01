@@ -242,7 +242,7 @@ rm -f "$BASE"/GameData/MechJeb2/Plugins/PluginData/MechJeb2/*.cfg
 # --- graphics settings: small window, cheap frame, physics untouched -------
 S="$BASE/settings.cfg"
 set_key() { sed -i "s/^\(\s*$1\s*=\s*\).*/\1$2/" "$S"; }
-# Kept in step with kwinRun.sh's RES, though the command line it passes wins
+# Kept in step with the instances' kspfarm resolution, though the command line it passes wins
 # over these: an instance started some other way should still come up small.
 set_key SCREEN_RESOLUTION_WIDTH   160
 set_key SCREEN_RESOLUTION_HEIGHT  100
@@ -291,7 +291,7 @@ set_key KERBNET_BACKGROUND_FLUFF  False
 # results and on CPU per physics step (2026-11-11, ksp0-3 A/B); kept because
 # each removes main-thread or disk work a long batch would otherwise do:
 # delta-v stage simulation, a whole-save autosave every 5 min plus 5 backups,
-# temperature gauges, a network call at boot.  Sound is off in kwinRun.sh.
+# temperature gauges, a network call at boot.  Sound is off in kspfarm.
 set_key DELTAV_CALCULATIONS_ENABLED False
 set_key DELTAV_APP_ENABLED        False
 set_key AUTOSAVE_INTERVAL         100000000

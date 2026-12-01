@@ -99,7 +99,7 @@ def main(argv=None):
     insts = live_instances()
     if not insts:
         raise SystemExit("no instance is listening -- start one with "
-                         "testInstances/kwinRun.sh N")
+                         "kspfarm start kspN")
     print("instances: %s" % ", ".join("ksp" + i for i in insts), flush=True)
 
     configs = [("base", list(args.set))]

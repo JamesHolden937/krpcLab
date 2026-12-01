@@ -8,7 +8,7 @@
 >   stripped. It brings its own patches, e.g. solar panels.
 > - Farm results from before 2026-11-06 are not comparable with later ones.
 > - kspSim models probed before then are stale: re-probe (`kspSim/world.py` warns).
-> - The live game (`~/KSP-Retooled`, KSP Retooled 1.13 on Unity 6.7 since 2026-11-13) runs MiniSystem too; KSP-VSE's `vse/` instance is stock.
+> - The live game (`~/KSP-Retooled`, KSP Retooled 1.13 on Unity 6.7 since 2026-11-13) runs MiniSystem too.
 > - Install: `testInstances/miniSystem.sh`; back to stock: `testInstances/miniSystem.sh --stock`. Design: `~/minisystem/CLAUDE.md`.
 
 
@@ -31,13 +31,11 @@ kRPC port, so several `quickfly.py` runs can fly at once.  The live install at
     strip.txt      the 31 GameData directories that are not copied
 
     mkbase.sh      build base/ from the live install (once)
-    mkclone.sh N   make ksp<N> + prefix<N> + its launcher
-    kwinRun.sh N  run instance N unattended in its own virtual compositor
+    mkclone.sh N   make ksp<N> + prefix<N> and register it with kspfarm
+    prune.sh       ksp<n>'s kspfarm pre-start step (partstrip.py)
     fly.sh N ...   run the project's quickfly.py against instance N
-    stop.sh [N...] stop instances (all of them if given no argument)
 
     setports.py    rewrite kRPC's nested port nodes (used by mkclone.sh)
-    spawn.sh N...  older gamescope-based starter; prefer kwinRun.sh
     autoloadSrc/  the main-menu autoload plugin, built by mkbase.sh
 
 ## Setup
@@ -48,26 +46,23 @@ kRPC port, so several `quickfly.py` runs can fly at once.  The live install at
 
 ## Use
 
-    ./kwinRun.sh 0 &        # unattended, invisible; ~2 min to the space centre
-    ./kwinRun.sh 1 &
-    # wait for the ports:  ss -ltn | grep 5010
+Launching, stopping, logs and health are the `kspfarm` CLI (`kspfarm help`; since 2026-12-01 it replaces
+`start.sh`, `stop.sh`, `watchdog.sh`, `kwinRun.sh`, `spawn.sh` and `procs.sh`).
+
+    kspfarm start ksp0 ksp1       # returns when both kRPC ports are open
     ./fly.sh 0 -n 3 &
     ./fly.sh 1 -n 3 --set AIM_BIAS_EAST_M=0 &
     wait
-    ./stop.sh
+    kspfarm stop ksp0             # stops the whole group
 
-`kwinRun.sh N` is the launcher for real work: it gives the instance its own
-`kwin_wayland --virtual` compositor, so there is no window, no display
-contention and no focus to lose.  `run-ksp.sh N` uses gamescope
-(`BACKEND=sdl|headless|none`) and is for watching one instance interactively.
+Each instance gets its own `kwin_wayland --virtual` compositor, so there is no window, no display contention and
+no focus to lose.  For a bigger picture: `kspfarm set ksp6 --res 960x540` (stopped).  Extra game arguments:
+`kspfarm set ksp6 --game-arg=-x`.  Unpruned boot: `kspfarm start ... --env PRUNE=0`.
 
 An instance takes roughly a minute to the main menu and another minute for the
 plugin to load the quicksave into the space centre; `fly.sh` refuses to run
 until that instance's port is listening.  First boot on a fresh clone is slower
 because its DXVK and NVIDIA shader caches are empty.
-
-`spawn.sh` predates `kwinRun.sh` and starts instances through `run-ksp.sh`;
-prefer `kwinRun.sh` for unattended runs.
 
 Logs still land in the project's own `logs/LOG<n>`, and the counter is shared,
 so two instances flying at once interleave their log numbers.  Read the header

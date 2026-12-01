@@ -1,5 +1,21 @@
 # HANDOFF -- read this first, rewrite it last
 
+## 2026-12-01: farm launching moved to the `kspfarm` CLI; KSP-VSE is gone
+- Deleted `testInstances/{start,stop,watchdog,kwinRun,spawn,procs}.sh` and the per-clone `run-ksp.sh`. Use
+  `kspfarm start ksp{0..5}` / `kspfarm stop --all` / `status` / `logs`. `prune.sh` is each ksp<n>'s pre-start.
+- Batch scripts still go through farmlaunch, which now runs beside the caller's own leases (`multirot.sh` restarts
+  the farm from inside the batch with kspfarm).
+- Lost with the old scripts: watchdog's frozen-clock and VRAM warnings; unlimited relaunch (now 3 per lease).
+- Fixed: clones had no `saves/default` after a rebuild (the live game stopped having one) and `syncSaves.sh push`
+  skipped them without failing; farmSync then died in minisystem's mkfarm. batchHooks counted Proton wrappers as
+  games (36 for 6). VSE steps removed from farmSync (the user: "VSE disappeared, nothing we can do about it").
+- Retired-script mentions in older entries and per-pilot handoffs are history.
+- Farm smoke batches `kfsmoke` (kspfarm, LOG18043-66) and `abold` (old scripts, LOG18067-72), `qs_s2_hac0` only:
+  not measurements. That save predates MiniSystem and misses ~480 km. batchHooks counted them: its "AUDIT DUE"
+  (batch 15) printed after `abold` and the audit has NOT been done.
+- Farm rebuilt on Retooled 1.13.0-rc34.
+
+
 **Split per pilot (2026-11-18, to cut tokens):** this file holds only what every session needs. Each pilot's
 state is in `docs/<pilot>/handoff.md`: read the one for the pilot you will work on, and **write that pilot's
 section there, not here.** Only cross-pilot items go here.

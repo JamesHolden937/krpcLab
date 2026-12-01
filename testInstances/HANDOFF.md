@@ -12,7 +12,7 @@ way it is.  This file is the short version plus what is and is not verified.
   `strip.txt`: GameData 9.4 GB -> 3.1 GB, main menu in 43 s against 61 s.
 - `mkclone.sh N` makes an instance for ~10 MB (hardlinked to `base/`, links
   broken on everything KSP rewrites) plus a 1.3 GB wine prefix.
-- `kwinRun.sh N` runs it unattended and invisibly in its own
+- (2026-12-01: now `kspfarm start kspN`.) `kwinRun.sh N` ran it unattended and invisibly in its own
   `kwin_wayland --virtual` compositor.  Nothing to install, no sudo.
 - `BoosterlandAutoLoad` loads the quicksave from the main menu into
   SPACECENTER, which is what lets kRPC start at all.
