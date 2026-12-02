@@ -215,6 +215,8 @@ need no third-party packages.
 - `testInstances/{base,ksp<n>,prefix<n>}` are symlinks to them, so every path in this repo still
   works. `mkbase.sh` and the `ksp.toml` recipe's last step create the real directories there plus the links.
   `KSPFARM=<dir>` moves the farm.
+- Every instance has FarmAgent (`kspfarm do`/`script`). `kspfarm start --load` conflicts with BoosterlandAutoLoad:
+  remove it first (`kspfarm mods ksp<n> --remove BoosterlandAutoLoad`), `kspfarm rebuild ksp<n>` restores it.
 - Other projects' instances may share the farm (`~/kspfarm/<project>/`). Never run them while
   these are up.
 
