@@ -4,6 +4,7 @@
 # after changing base/ or this file. Instances are private reflink copies of base/, so they share no files with it.
 from = "~/kspfarm/base"
 res = "160x100"
+agent = true                                        # FarmAgent: `kspfarm do`, `script`, `start --load`
 pre_start = "~/krpcLab/testInstances/prune.sh"      # partstrip.py: load only what the saves and craft use
 step = [
   "~/krpcLab/testInstances/stripTextures.sh",
