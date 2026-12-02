@@ -162,7 +162,7 @@ def pre():
     if len(sigs) > 1:
         groups = sorted(sigs.values(), key=len, reverse=True)
         warn.append("GAMEDATA DIFFERS between instances (not the same game): groups %s; "
-                    "re-clone the odd ones (mkclone.sh), don't patch" % groups)
+                    "re-clone the odd ones (`kspfarm rebuild ksp<n>`), don't patch" % groups)
     # leftovers
     s = stray()
     if s:

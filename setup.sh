@@ -164,7 +164,7 @@ if [ "$FARM" -gt 0 ]; then
     if [ -d "testInstances/ksp$n" ]; then
       say "testInstances/ksp$n exists: keeping it"
     else
-      testInstances/mkclone.sh "$n" || die "mkclone.sh $n failed"
+      kspfarm create "ksp$n" --recipe testInstances/ksp.toml --group krpclab --port $((50100 + 2 * n)) || die "kspfarm create ksp$n failed"
     fi
   done
   testInstances/syncSaves.sh push >/dev/null && testInstances/syncSaves.sh check

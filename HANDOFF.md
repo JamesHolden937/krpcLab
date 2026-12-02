@@ -1,5 +1,13 @@
 # HANDOFF -- read this first, rewrite it last
 
+## 2026-12-01 later: `mkclone.sh` is gone; `testInstances/ksp.toml` is the recipe
+- `kspfarm create ksp<n> --recipe testInstances/ksp.toml --group krpclab --port <50100+2n>`; `kspfarm rebuild ksp0
+  ...` after changing base/ or the recipe (`miniSystem.sh` does that itself). Texture stripping: `stripTextures.sh`.
+- Verified: six instances fly the October hac save with the same two outcome clusters (`kfrecipe`, LOG18073-78).
+  `.stream_port` kept for the old probes. No `persistent.sfs` in `saves/default` any more (flights load fine).
+- New mods in base from the live game (ExtraplanetaryLaunchpads, RationalResources*): not stripped; batchHooks will
+  call instances "the same game" since all have them.
+
 ## 2026-12-01: farm launching moved to the `kspfarm` CLI; KSP-VSE is gone
 - Deleted `testInstances/{start,stop,watchdog,kwinRun,spawn,procs}.sh` and the per-clone `run-ksp.sh`. Use
   `kspfarm start ksp{0..5}` / `kspfarm stop --all` / `status` / `logs`. `prune.sh` is each ksp<n>'s pre-start.

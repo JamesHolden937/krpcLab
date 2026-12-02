@@ -5,13 +5,11 @@
 # copy of it, so it stayed on whatever rc it was built from (rc11 vs live rc21 on 2026-11-20). This brings it along:
 #   1. runs ksp-retooled-update on the live game (KSP_NO_UPDATE=1 skips; offline / game running: carries on);
 #   2. compares the live game's buildID64.txt "Branch:" with base/'s;
-#   3. if they differ (or --force), and no farm instance is running, rebuilds the farm from the live game
-#      (KSP-UI's kspui/ is compared by its own instances and rebuilt even when base/ is in sync):
-#      base/ (mkbase.sh), the launcher mod, every existing krpclab/ksp<n> (mkclone.sh, prefixes kept),
-#      minisystem/mini0 if present. The old copies go to $KSPFARM/.prev/
-#      (one generation kept; the one before is deleted).
-#      kspui/base + uix0 (KSP-UI tools/farm/mkfarm.sh), then viz0 (mkviz.sh) if present; results/ and prefix0 stay.
-#      A failed kspui rebuild restores the old copies and does not fail the sync.
+#   3. if they differ (or --force), and no farm instance is running, rebuilds base/ (mkbase.sh; the old one goes to
+#      $KSPFARM/.prev/<oldver>/), the launcher mod, then every instance made by `kspfarm create` whose source has a
+#      newer build (`kspfarm rebuild --outdated`: krpcLab ksp0-6 from base/, KSP-UI uix0/viz0, minisystem mini0; their
+#      recipes are testInstances/ksp.toml, ~/KSP-UI/tools/farm/*.toml, ~/minisystem/tools/farm/mini0.toml). The
+#      instances' old folders go to $KSPFARM/.prev/kspfarm/<name> (one generation); wine prefixes and ports stay.
 # --check: only steps 1-2 (exit 0 same, 10 differs).
 #
 # Run by farmlaunch before every kspfarm batch (~/.config/farmlaunch/kspfarm.pre -> this file), with the farm
@@ -37,17 +35,13 @@ if [ "${KSP_NO_UPDATE:-0}" != 1 ]; then
 fi
 live=$(ver "$LIVE"); farm=$(ver "$KSPFARM/base")
 [ -n "$live" ] || { log "no version in $LIVE/buildID64.txt"; exit 1; }
-UI="$KSPFARM/kspui"; UITOOLS="$HOME/KSP-UI/tools/farm"
 main_stale=0; [ "$live" = "$farm" ] && [ $FORCE = 0 ] || main_stale=1
-ui_stale=0
-if [ -x "$UITOOLS/mkfarm.sh" ]; then
-  for d in uix0 viz0; do
-    [ -d "$UI/$d" ] && { [ $FORCE = 1 ] || [ "$(ver "$UI/$d")" != "$live" ]; } && ui_stale=1
-  done
-fi
-if [ $main_stale = 0 ] && [ $ui_stale = 0 ]; then log "farm in sync with the live game ($live)"; exit 0; fi
+# instances whose source (base/, or the live game) has another build than they have
+inst_stale=0; "$HOME/.local/bin/kspfarm" rebuild --check >/dev/null 2>&1 || inst_stale=1
+if [ $FORCE = 1 ]; then inst_stale=1; fi
+if [ $main_stale = 0 ] && [ $inst_stale = 0 ]; then log "farm in sync with the live game ($live)"; exit 0; fi
 [ $main_stale = 0 ] || log "farm is ${farm:-missing}, live game is $live"
-[ $ui_stale = 0 ] || log "kspui is behind the live game ($live): uix0 $(ver "$UI/uix0")"
+[ $inst_stale = 0 ] || log "instances behind their source: $("$HOME/.local/bin/kspfarm" rebuild --check | tr '\n' ';')"
 [ $CHECK = 1 ] && exit 10
 
 # Never move an instance out from under a running game (any KSP_x64.exe that is not the live game's).
@@ -60,51 +54,26 @@ exec 9>"$HOME/.local/share/ksp-retooled/update.lock"
 flock -w 900 9 || { log "live game update still running after 15 min"; exit 1; }
 live=$(ver "$LIVE")
 
-PREV="$KSPFARM/.prev"
-
-# kspui/ (KSP-UI's own lean copy and its full-visuals viz0). Never fails the sync: other projects'
-# batches must not be blocked by it.
-sync_ui() {
-  local old="$PREV/kspui" viz=0 d t0
-  t0=$(date +%s)
-  [ -d "$UI/viz0" ] && viz=1
-  rm -rf "$old"; mkdir -p "$old"
-  for d in base uix0 viz0; do [ -d "$UI/$d" ] && mv "$UI/$d" "$old/"; done
-  if "$UITOOLS/mkfarm.sh" >/dev/null && { [ $viz = 0 ] || "$UITOOLS/mkviz.sh" >/dev/null; }; then
-    log "kspui rebuilt on $(ver "$UI/uix0") in $(( $(date +%s) - t0 )) s; old copies -> $old"
-  else
-    for d in base uix0 viz0; do [ -d "$old/$d" ] && { rm -rf "$UI/$d"; mv "$old/$d" "$UI/"; }; done
-    log "WARNING: kspui rebuild FAILED; the old kspui copies are back, still behind the live game"
-  fi
-}
-if [ $main_stale = 0 ]; then sync_ui; exit 0; fi
-
 t0=$(date +%s)
-log "rebuilding the farm ${farm:-} -> $live; old copies -> $PREV/${farm:-unknown}"
-rm -rf "$PREV"; mkdir -p "$PREV/${farm:-unknown}/krpclab" "$PREV/${farm:-unknown}/minisystem"
-OLD="$PREV/${farm:-unknown}"
-fail() { log "FAILED: $*. The old farm is in $OLD (move it back to restore it)."; exit 1; }
-
-clones=(); for d in "$KSPFARM"/krpclab/ksp[0-9]*; do [ -d "$d" ] && clones+=("${d##*/ksp}"); done
-[ -d "$KSPFARM/base" ] && mv "$KSPFARM/base" "$OLD/base"
-for n in "${clones[@]}"; do mv "$KSPFARM/krpclab/ksp$n" "$OLD/krpclab/"; done
-mini=0; [ -d "$KSPFARM/minisystem/mini0" ] && { mini=1; mv "$KSPFARM/minisystem/mini0" "$OLD/minisystem/"; }
-
-"$HERE/mkbase.sh" >/dev/null || fail "mkbase.sh"
-# saves/default's own files (persistent.sfs, AddOns) came from the live game, which may no longer have that save.
-if [ -d "$OLD/base/saves/default" ] && [ ! -d "$KSPFARM/base/saves/default" ]; then
-  cp -a "$OLD/base/saves/default" "$KSPFARM/base/saves/default"
+if [ $main_stale = 1 ]; then
+  PREV="$KSPFARM/.prev"; OLD="$PREV/${farm:-unknown}"
+  log "rebuilding base ${farm:-} -> $live; old base -> $OLD"
+  # one generation of whole-farm backups; the instances' own (.prev/kspfarm) are kept by kspfarm
+  find "$PREV" -mindepth 1 -maxdepth 1 ! -name kspfarm -exec rm -rf {} +; mkdir -p "$OLD"
+  fail() { log "FAILED: $*. The old base is in $OLD (move it back to restore it)."; exit 1; }
+  [ -d "$KSPFARM/base" ] && mv "$KSPFARM/base" "$OLD/base"
+  "$HERE/mkbase.sh" >/dev/null || fail "mkbase.sh"
+  # saves/default's own files (persistent.sfs, AddOns) came from the live game, which may no longer have that save.
+  if [ -d "$OLD/base/saves/default" ] && [ ! -d "$KSPFARM/base/saves/default" ]; then
+    cp -a "$OLD/base/saves/default" "$KSPFARM/base/saves/default"
+  fi
+  log "base built ($(ver "$KSPFARM/base"))"
+  "$HERE/../launcherMod/build.sh" >/dev/null || fail "launcherMod/build.sh"
 fi
-log "base built ($(ver "$KSPFARM/base"))"
-for n in "${clones[@]}"; do
-  rm -f "$HERE/ksp$n"            # the testInstances/ksp<n> symlink; mkclone makes it again
-  "$HERE/mkclone.sh" "$n" >/dev/null || fail "mkclone.sh $n"
-  [ -e "$OLD/krpclab/ksp$n/.audio" ] && cp -a "$OLD/krpclab/ksp$n/.audio" "$KSPFARM/krpclab/ksp$n/"
-done
-log "krpclab clones built: ${clones[*]}"
-"$HERE/../launcherMod/build.sh" >/dev/null || fail "launcherMod/build.sh"
-if [ $mini = 1 ]; then
-  "$HOME/minisystem/tools/farm/mkfarm.sh" >/dev/null || fail "minisystem mkfarm.sh"; log "minisystem mini0 rebuilt"
+# Every instance with a recipe (or just the stale ones); a failure leaves that instance as it was.
+if [ $FORCE = 1 ]; then names=$("$HOME/.local/bin/kspfarm" list --all --json | python3 -c 'import json,sys; print(" ".join(i["name"] for i in json.load(sys.stdin) if i.get("created_by")=="create"))')
+  [ -z "$names" ] || "$HOME/.local/bin/kspfarm" rebuild $names || log "WARNING: some instances failed to rebuild (above); they keep their old build"
+else
+  "$HOME/.local/bin/kspfarm" rebuild --outdated || log "WARNING: some instances failed to rebuild (above); they keep their old build"
 fi
 log "farm now on $(ver "$KSPFARM/base") in $(( $(date +%s) - t0 )) s; first boot of each instance rebuilds its mod caches (~2 min)"
-if [ $ui_stale = 1 ]; then sync_ui; fi

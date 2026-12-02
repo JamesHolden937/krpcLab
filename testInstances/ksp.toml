@@ -1,0 +1,13 @@
+# Recipe for krpcLab's farm instances ksp0-ksp6 (replaces mkclone.sh). One per instance, from the farm's base/:
+#   for n in 0 1 2 3 4 5 6; do kspfarm create ksp$n --recipe testInstances/ksp.toml --group krpclab --port $((50100 + 2*n)); done
+# After a game update `kspfarm rebuild --outdated` repeats it (farmSync.sh does that); `kspfarm rebuild ksp0 ksp1 ...`
+# after changing base/ or this file. Instances are private reflink copies of base/, so they share no files with it.
+from = "~/kspfarm/base"
+res = "160x100"
+pre_start = "~/krpcLab/testInstances/prune.sh"      # partstrip.py: load only what the saves and craft use
+step = [
+  "~/krpcLab/testInstances/stripTextures.sh",
+  "~/krpcLab/testInstances/syncSaves.sh push-here",   # the tracked reference saves, plus the derived ones
+  # testInstances/ksp<n> is how every project script finds an instance
+  'ln -sfn "${KSPFARM_DIR%.new}" "$HOME/krpcLab/testInstances/$KSPFARM_INSTANCE"',
+]

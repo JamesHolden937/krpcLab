@@ -11,6 +11,7 @@
 #
 #   ./syncSaves.sh check            # which instances differ from ../saves/
 #   ./syncSaves.sh push [N ...]     # ../saves/ -> instances (default: all)
+#   ./syncSaves.sh push-here        # ... into $KSPFARM_DIR (a kspfarm recipe step)
 #   ./syncSaves.sh pull N NAME ...  # instance N's NAME.sfs -> ../saves/
 #
 # After `pull`, commit the new save and `push` it to the rest of the farm.
@@ -37,7 +38,7 @@ derive() {
 }
 
 cmd="${1:-check}"; shift || true
-case "$cmd" in check|push) derive ;; esac
+case "$cmd" in check|push|push-here) derive ;; esac
 case "$cmd" in
   check)
     status=0
@@ -64,6 +65,10 @@ case "$cmd" in
       echo "ksp$n: $(ls "$SAVES"/*.sfs | wc -l) saves"
     done
     exit "${failed:-0}" ;;
+  push-here)
+    [ -n "${KSPFARM_DIR:-}" ] || { echo "push-here runs as a kspfarm recipe step (KSPFARM_DIR)" >&2; exit 2; }
+    mkdir -p "$KSPFARM_DIR/saves/default" &&
+      cp --remove-destination -p "$SAVES"/*.sfs "$SAVES"/*.loadmeta "$KSPFARM_DIR/saves/default/" ;;
   pull)
     n="${1:?usage: syncSaves.sh pull N NAME ...}"; shift
     [ $# -gt 0 ] || { echo "usage: syncSaves.sh pull N NAME ..." >&2; exit 2; }
@@ -75,5 +80,5 @@ case "$cmd" in
       echo "saves/$name.sfs <- ksp$n"
     done ;;
   *)
-    echo "usage: syncSaves.sh check | push [N ...] | pull N NAME ..." >&2; exit 2 ;;
+    echo "usage: syncSaves.sh check | push [N ...] | push-here | pull N NAME ..." >&2; exit 2 ;;
 esac

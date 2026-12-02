@@ -11,7 +11,7 @@
 # are copied from the live install.  MiniSystem is copied, not symlinked, so the farm only changes when
 # this is re-run.
 #
-# Clones get the same treatment as mkclone.sh: hardlinks to base/, with the .cfg files unshared.
+# Clones are then rebuilt from base/ with `kspfarm rebuild` (their recipe is ksp.toml).
 # Run it with the farm stopped.  `miniSystem.sh --stock [n]...` removes MiniSystem again (stock system,
 # Kopernicus still fixed).
 set -euo pipefail
@@ -25,14 +25,13 @@ if "$HOME/.local/bin/pgrepf" 'krpclab.*KSP_x64\.exe' >/dev/null; then
   echo "farm is running -- kspfarm stop --all first" >&2; exit 1
 fi
 STOCK=0; [ "${1:-}" = --stock ] && { STOCK=1; shift; }
-[ $# -eq 0 ] && set -- 0 1 2 3 4 5
+[ $# -eq 0 ] && set -- 0 1 2 3 4 5 6
 if [ $STOCK = 1 ]; then
   rm -rf "$BASE/GameData/MiniSystem"
-  for N in "$@"; do rm -rf "$HERE/ksp$N/GameData/MiniSystem" "$HERE/ksp$N/GameData/ModuleManager.ConfigCache"; done
+  kspfarm rebuild $(printf 'ksp%s ' "$@")
   echo "MiniSystem removed: base/ and ksp$* run the STOCK system -- update the notes (grep -rl MiniSystem ~/krpcLab ~/kspfarm/README.md ~/.claude/docs/ksp.md)"
   exit 0
 fi
-DIRS=(Kopernicus KSPTextureLoader BurstPQS MiniSystem)
 
 for d in Kopernicus KSPTextureLoader BurstPQS; do
   rm -rf "$BASE/GameData/$d"; cp -a "$LIVE/$d" "$BASE/GameData/$d"
@@ -41,15 +40,6 @@ rm -rf "$BASE/GameData/Kopernicus/Cache"/*        # written by the game: must ne
 rm -rf "$BASE/GameData/MiniSystem"; cp -a "$MINI" "$BASE/GameData/MiniSystem"
 echo "base: Kopernicus $(tr -d " \n" < "$BASE/GameData/Kopernicus/Plugins/Kopernicus.version" | grep -o "\"VERSION\":\"[^\"]*" | cut -d\" -f4), MiniSystem $(sha256sum "$BASE/GameData/MiniSystem/MiniSystem.cfg" | cut -c1-12)"
 
-unshare() { [ -f "$1" ] || return 0; cp -a --remove-destination "$1" "$1.tmp$$" && mv -f "$1.tmp$$" "$1"; }
-export -f unshare
-for N in "$@"; do
-  G="$HERE/ksp$N/GameData"; [ -d "$G" ] || { echo "no ksp$N" >&2; continue; }
-  for d in "${DIRS[@]}"; do
-    rm -rf "$G/$d"; cp -al "$BASE/GameData/$d" "$G/$d"
-    find "$G/$d" -type f \( -name '*.cfg' -o -name '*.json' -o -name '*.txt' -o -name '*.version' \) \
-         -exec bash -c 'unshare "$0"' {} \;
-  done
-  rm -f "$G/ModuleManager.ConfigCache" "$G/ModuleManager.ConfigSHA"   # force MM to re-patch
-  echo "ksp$N: done"
-done
+# The clones are private copies of base/ (kspfarm recipe ksp.toml): rebuild them from it.
+kspfarm rebuild $(printf 'ksp%s ' "$@")
+echo "base and ksp$* now run MiniSystem"

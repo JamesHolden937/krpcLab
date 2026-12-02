@@ -3,7 +3,7 @@
 **Where the game copies live:** in the shared farm `~/kspfarm`. Read `~/kspfarm/README.md` first.
 - `base/` is `~/kspfarm/base`, and the instances `ksp<n>` and `prefix<n>` are in `~/kspfarm/krpclab/`.
 - `testInstances/{base,ksp<n>,prefix<n>}` are symlinks to them, so every path in this repo still
-  works. `mkbase.sh` and `mkclone.sh` create the real directories there plus the links.
+  works. `mkbase.sh` and the `ksp.toml` recipe's last step create the real directories there plus the links.
   `KSPFARM=<dir>` moves the farm.
 - Other projects' instances may share the farm (`~/kspfarm/<project>/`). Never run them while
   these are up.
@@ -75,7 +75,7 @@ about 10 MB plus its own 1.3 GB wine prefix. Each running instance uses about
 4 GB of RAM. Six instances is the tested maximum; a seventh saturated the CPU
 at boot.
 
-**A wine prefix to copy (optional).** `mkclone.sh` copies
+**A wine prefix to copy (optional).** `kspfarm create` copies
 `~/.local/share/ksp-prefix` (or `KSP_PREFIX=`) when it exists. Otherwise umu
 builds a fresh prefix on first launch, which is slower.
 
@@ -89,7 +89,7 @@ By hand:
 cd testInstances
 ./mkbase.sh                 # base/ from your install: stripped, kRPC autostart,
                             # ports, and the two plugins built with mcs
-for n in 0 1 2 3 4 5; do ./mkclone.sh $n; done
+for n in 0 1 2 3 4 5; do kspfarm create ksp$n --recipe ksp.toml --group krpclab --port $((50100 + 2 * n)); done
 ./syncSaves.sh push         # copy saves/ into every instance
 ./syncSaves.sh check        # ... and confirm it
 ```

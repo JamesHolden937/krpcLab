@@ -38,7 +38,7 @@ part always gets its model back.  Three steps:
    live game's.  **Deleting instead of stubbing breaks the game**: Kopernicus
    retries a missing map every frame (2.8 M exceptions, the game at 0.27x).
 
-Clone files are hardlinks into base/; this removes only the clone's entries
+Clone files are private reflink copies of base/ (kspfarm create); the models it restores are hardlinks into base/. This removes only the clone's entries
 (stubs are new private files) and refuses to run on base/ itself.
 
 **The keep-list is derived, never written down.**  From the tracked saves and

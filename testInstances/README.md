@@ -19,7 +19,7 @@ kRPC port, so several `quickfly.py` runs can fly at once.  The live install at
 **Where the game copies live:** in the shared farm `~/kspfarm`. Read `~/kspfarm/README.md` first.
 - `base/` is `~/kspfarm/base`, and the instances `ksp<n>` and `prefix<n>` are in `~/kspfarm/krpclab/`.
 - `testInstances/{base,ksp<n>,prefix<n>}` are symlinks to them, so every path in this repo still
-  works. `mkbase.sh` and `mkclone.sh` create the real directories there plus the links.
+  works. `mkbase.sh` and the `ksp.toml` recipe's last step create the real directories there plus the links.
   `KSPFARM=<dir>` moves the farm.
 - Other projects' instances may share the farm (`~/kspfarm/<project>/`). Never run them while
   these are up.
@@ -31,18 +31,18 @@ kRPC port, so several `quickfly.py` runs can fly at once.  The live install at
     strip.txt      the 31 GameData directories that are not copied
 
     mkbase.sh      build base/ from the live install (once)
-    mkclone.sh N   make ksp<N> + prefix<N> and register it with kspfarm
+    ksp.toml       kspfarm recipe for ksp<N> (replaces mkclone.sh); stripTextures.sh is its texture step
     prune.sh       ksp<n>'s kspfarm pre-start step (partstrip.py)
     fly.sh N ...   run the project's quickfly.py against instance N
 
-    setports.py    rewrite kRPC's nested port nodes (used by mkclone.sh)
+    setports.py    rewrite kRPC's nested port nodes (kRPC ports; kspfarm does it now)
     autoloadSrc/  the main-menu autoload plugin, built by mkbase.sh
 
 ## Setup
 
     ./mkbase.sh              # ~7.5 GB, a few minutes
-    ./mkclone.sh 0
-    ./mkclone.sh 1           # ... as many as you want
+    kspfarm create ksp0 --recipe ksp.toml --group krpclab --port 50100
+    kspfarm create ksp1 --recipe ksp.toml --group krpclab --port 50102   # ... as many as you want
 
 ## Use
 

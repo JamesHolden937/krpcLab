@@ -6,7 +6,7 @@ once, and the operational failures that farm has produced.
 **Where the game copies live:** in the shared farm `~/kspfarm`. Read `~/kspfarm/README.md` first.
 - `base/` is `~/kspfarm/base`, and the instances `ksp<n>` and `prefix<n>` are in `~/kspfarm/krpclab/`.
 - `testInstances/{base,ksp<n>,prefix<n>}` are symlinks to them, so every path in this repo still
-  works. `mkbase.sh` and `mkclone.sh` create the real directories there plus the links.
+  works. `mkbase.sh` and the `ksp.toml` recipe's last step create the real directories there plus the links.
   `KSPFARM=<dir>` moves the farm.
 - Other projects' instances may share the farm (`~/kspfarm/<project>/`). Never run them while
   these are up.
@@ -606,7 +606,7 @@ file-backed, of which every DLL -- Unity's `Managed/` is 29 MB on disk -- is a
 few tens of MB.  Deleting DLLs is not a lever.
 
 - **Part textures deleted** from every clone (`*.dds`, non-plugin `*.png`, the
-  KSPCommunityFixes texture cache; `mkclone.sh` now does it): GameData 2.4 ->
+  KSPCommunityFixes texture cache; `ksp.toml`'s stripTextures.sh step now does it): GameData 2.4 ->
   1.1 GB on disk, boots to its port in 40 s, flies the bench as before (LOG4712),
   same eight ReStock exceptions as an unstripped clone -- but RSS is ~unchanged
   (4.0 GB): at `TEXTURE_QUALITY 3` the textures were never the weight.

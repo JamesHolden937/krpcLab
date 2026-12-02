@@ -172,7 +172,7 @@ if [ -f "$HERE/timescaleSrc/TimeScale.cs" ]; then
     mkdir -p "$D"
     cp -f "$HERE/timescaleSrc/BoosterlandTimeScale.dll" "$D/"
     # The control file lives at the instance root, not in GameData: it is
-    # per-instance state, and mkclone.sh gives each clone its own copy of
+    # per-instance state, and `kspfarm create` gives each clone its own copy of
     # everything writable there.
     printf 'mode = off\nscale = 1.0\nmax_scale = 8.0\nquant_s = 0.05\n' \
         > "$BASE/timescale.txt"
@@ -312,4 +312,4 @@ set_key FRAMERATE_LIMIT           60
 echo
 echo "base built: $(du -sh "$BASE" | cut -f1)"
 echo "  GameData: $(du -sh "$BASE/GameData" | cut -f1)  ($(ls "$BASE/GameData" | wc -l) entries)"
-echo "next: ./mkclone.sh <n>"
+echo "next: kspfarm create ksp<n> --recipe ksp.toml --group krpclab --port <50100+2n> (see ksp.toml)"

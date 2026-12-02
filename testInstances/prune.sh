@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# prune.sh -- ksp<n>'s kspfarm pre-start step (mkclone.sh registers it): load only what the reference saves and
+# prune.sh -- ksp<n>'s kspfarm pre-start step (ksp.toml sets it): load only what the reference saves and
 # craft files use (partstrip.py; docs/testInstances.md "Pruning"), re-derived from saves/ before every boot.
 # `kspfarm start ... --env PRUNE=0` boots the full clone.  A failure here never blocks the boot.
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"

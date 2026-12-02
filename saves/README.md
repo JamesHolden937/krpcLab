@@ -10,7 +10,7 @@ they were built from.  **These are the source of truth, not the copies inside
 
 A new save made on one instance (`spaceplane/tools/entrysave.py`,
 `tools/savegen.py`) is `pull`ed here, committed, and `push`ed to the farm.
-`mkclone.sh` pushes these into every new clone.
+The `ksp.toml` recipe (`syncSaves.sh push-here`) pushes these into every new or rebuilt clone.
 
 **Derived saves are not tracked.**  The saves `derived.txt` lists are
 `tools/savegen.py` outputs from a tracked source save (byte-identical on

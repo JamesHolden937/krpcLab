@@ -183,7 +183,7 @@ rather than a stored plan.
 # Harness defaults: PyPy (PYPY=0 / --cpython for CPython), time-scale
 # ceiling 20, six instances.
 cd testInstances && ./mkbase.sh        # build a stripped KSP copy into ~/kspfarm/base (once, ~7.5 GB)
-./mkclone.sh 0 && kspfarm start ksp0   # an unattended instance, invisible
+kspfarm create ksp0 --recipe testInstances/ksp.toml --group krpclab --port 50100   # once; see ksp.toml
 ./syncSaves.sh check                   # do the instances fly the reference saves?
 ./syncSaves.sh push                    # ... make them
 kspfarm status --resources             # who holds the farm, memory per instance
@@ -213,7 +213,7 @@ need no third-party packages.
   comparable. Plugins compile against `~/kspfarm/stockref` (stock 1.12.5), never `base/`. The game process
   is named `Unity Main Thre`: ask `kspfarm status` / `kspfarm logs ksp<n>`, never `pgrep -x KSP_x64.exe`.
 - `testInstances/{base,ksp<n>,prefix<n>}` are symlinks to them, so every path in this repo still
-  works. `mkbase.sh` and `mkclone.sh` create the real directories there plus the links.
+  works. `mkbase.sh` and the `ksp.toml` recipe's last step create the real directories there plus the links.
   `KSPFARM=<dir>` moves the farm.
 - Other projects' instances may share the farm (`~/kspfarm/<project>/`). Never run them while
   these are up.
