@@ -34,7 +34,7 @@ section there, not here.** Only cross-pilot items go here.
 | ascent | docs/ascent/handoff.md | 2026-11-28 | 0.8.0 smoke reached orbit (LOG18029); in-flight saves broken by new MiniSystem |
 | recon | docs/recon/handoff.md | 2026-11-18 | QUDRAC flies the mission; blocker: nose slam at main-gear contact; not pushed |
 | airplane | docs/airplane/handoff.md | 2026-11-08 | crash guard deleted; screening batch to re-fly on 4 instances; not pushed |
-| propPitch | docs/propPitch/handoff.md | 2026-12-14 | glider run exits 1: its fan blades explode (cause unknown, FAR suspected); reproduce on farm with saves/qs_glider |
+| propPitch | docs/propPitch/handoff.md | 2026-11-04 | tip limit + stop-when-still defaults; the user flies it live |
 | spaceplane | docs/spaceplane/handoff.md | 2026-11-01 | APPROACH_BEST_LD deleted; next: fly heavy-1101 |
 | tooling | docs/handoffTooling.md | 2026-11-28 | kRPC 0.8.0 smoke done, kspSim port merged; new MiniSystem on farm; WaypointManager crashed farm flight loads (stripped); kspSim port on branch kspSim080 |
 
