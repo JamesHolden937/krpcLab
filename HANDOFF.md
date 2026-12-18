@@ -1,5 +1,8 @@
 # HANDOFF -- read this first, rewrite it last
 
+## 2026-12-18: panel TERMINATE + scene-change auto-terminate (common/panel.py, a170530)
+- `ControlPanel.terminate_pressed()` now also fires on an unannounced scene change/vessel switch (mod's `epoch` stream), for every pilot, launcher or not; TERMINATE falls back to a direct `panel_read` when the stream dies. Cause of the user's "TERMINATE does nothing" not reproduced (farm down): unverified in game; rebuild bundle + restart script.
+
 ## 2026-12-01 later: `mkclone.sh` is gone; `testInstances/ksp.toml` is the recipe
 - `kspfarm create ksp<n> --recipe testInstances/ksp.toml --group krpclab --port <50100+2n>`; `kspfarm rebuild ksp0
   ...` after changing base/ or the recipe (`miniSystem.sh` does that itself). Texture stripping: `stripTextures.sh`.
