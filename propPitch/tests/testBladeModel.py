@@ -84,6 +84,17 @@ class TestTable(unittest.TestCase):
                 self.assertEqual(bladeTable.BLADES[name], entry, name)
 
 
+class Stacked(unittest.TestCase):
+    def test_coupling(self):
+        up, down = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0)
+        for chain, want in (
+                ([(1, up, 1.0), (0, up, 1.0)], [(1, 1), (0, 1)]),
+                ([(1, up, 1.0), (0, up, -1.0)], [(1, 1), (0, -1)]),
+                ([(1, up, 1.0), (0, down, -1.0)], [(1, 1), (0, 1)]),
+                ([(1, up, 1.0), (0, (1.0, 0.0, 0.0), 1.0)], [(1, 1)])):
+            self.assertEqual(bladeModel.couple(chain), want)
+
+
 if __name__ == "__main__":
     unittest.main()
 

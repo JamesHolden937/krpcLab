@@ -40,6 +40,7 @@ from common.panel import ACCENT_PROP, ControlPanel
 from common.rpccount import RpcCounter
 from .config import Config, apply_overrides, defaults_fingerprint, differences
 from .bladeModel import (MOST_FORWARD, MOST_REVERSE, Blade, PropModel, Rotor,
+                         couple,
                          blade_type, choose_signs)
 
 STANDBY = "STANDBY"
@@ -95,6 +96,17 @@ def brake_action(part):
             if a.name == BRAKE_ACTION:
                 return a
     return None
+
+
+def motor_sense(part, inverted):
+    """+1/-1: which way a rotor's motor turns its own main axis (Assembly-CSharp
+    ``ModuleRoboticServoRotor.OnVisualizeServo``: ``rotateCounterClockwise``
+    against ``inverted``)."""
+    for m in part.modules:
+        if m.name == ROTOR_MODULE:
+            ccw = partmodule.get_field_bool_by_id(m, "rotateCounterClockwise")
+            return -1.0 if ccw != inverted else 1.0
+    return 1.0
 
 
 def qrot(q, p):
@@ -318,7 +330,7 @@ class PropPilot:
         calls = []
         for r in self.rotors:
             calls += [(r.part.position, (vf,)), (r.part.direction, (vf,)),
-                      (getattr, (r, "max_torque"))]
+                      (getattr, (r, "max_torque")), (getattr, (r, "inverted"))]
         owner = []
         for b in self.blades:
             calls += [(b.part.position, (vf,)), (b.part.rotation, (vf,)),
@@ -327,10 +339,12 @@ class PropPilot:
         rotor_parts = [r.part for r in self.rotors]
         rotors = []
         for i, r in enumerate(self.rotors):
-            pos, axis, tmax = got[3 * i:3 * i + 3]
+            pos, axis, tmax, inverted = got[4 * i:4 * i + 4]
             rotors.append((pos, Rotor(axis, [], None if tmax is None else
                                       tmax * self.cfg.ROTOR_TORQUE_PCT / 100.0)))
-        k = 3 * len(self.rotors)
+        senses = [motor_sense(r.part, bool(got[4 * i + 3]))
+                  for i, r in enumerate(self.rotors)]
+        k = 4 * len(self.rotors)
         unknown = set()
         for j, b in enumerate(self.blades):
             pos, rot, name, parent = got[k + 4 * j:k + 4 * j + 4]
@@ -356,7 +370,29 @@ class PropPilot:
         if unknown:
             raise RuntimeError("no aero data for blade part(s) %s "
                                "(propPitch/bladeTable.py)" % sorted(unknown))
+        # A motor standing on another motor turns at the sum of the two.
+        self.drives = {}
+        for i, (_, rotor) in enumerate(rotors):
+            if not rotor.blades:
+                continue
+            chain, p = [i], self.rotors[i].part.parent
+            while p is not None:
+                if p in rotor_parts:
+                    chain.append(rotor_parts.index(p))
+                p = p.parent
+            self.drives[i] = couple([(c, rotors[c][1].axis, senses[c])
+                                     for c in chain])
         self.model_rotors = [i for i, (_, r) in enumerate(rotors) if r.blades]
+        for i in self.model_rotors:
+            r = rotors[i][1]
+            r.gear = abs(sum(k for _, k in self.drives[i]))
+            caps = [rotors[c][1].cap for c, _ in self.drives[i]]
+            if None not in caps:
+                r.cap = r.max_torque = min(caps)
+            if len(self.drives[i]) > 1:
+                self.log.event(ut, "rotor %d stacked: %s = %.0f x the rpm limit"
+                               % (i, " ".join("%d:%+d" % d
+                                              for d in self.drives[i]), r.gear))
         self.hubs = [rotors[i][0] for i in self.model_rotors]
         rotors = [r for _, r in rotors if r.blades]
         signs = choose_signs(rotors, self.cfg.ROTOR_RPM)
@@ -511,7 +547,12 @@ class PropPilot:
             # A wheel that broke off reads None: not on the ground.
             grounded = [bool(g) for g in rest[2:2 + len(self.wheels)]]
             rest = rest[2 + len(self.wheels):]
-        rpms = [x for x in rpm_list if x is not None]
+        # What each blade disc turns at: its motor and those under it.
+        net = None
+        if None not in rpm_list:
+            net = [abs(sum(k * abs(rpm_list[c]) for c, k in self.drives[i]))
+                   for i in self.model_rotors]
+        rpms = net or []
         j = force[1] / mass if force is not None and mass else None
         dt = 0.0 if self.last_ut is None else ut - self.last_ut
         self.last_ut = ut
@@ -554,12 +595,12 @@ class PropPilot:
             self.set_rpm(ut, 0.0 if self.held else cfg.ROTOR_RPM)
         else:
             self.set_rpm(ut, self.throttle_rpm(throttle))
-        targets = [self.rpm_cmd] * len(self.model.rotors)
+        targets = [r.gear * self.rpm_cmd for r in self.model.rotors]
         opt = None
         if (v_air is not None and rho and sound and self.last_cmd is not None
                 and None not in rpm_list):
             # The rotors' rpm now answers the angle flown since last tick.
-            self.model.observe([rpm_list[i] for i in self.model_rotors],
+            self.model.observe(net,
                                targets, self.last_cmd, v_air, rho,
                                sound, dt)
         feather = self.feathered(braking)

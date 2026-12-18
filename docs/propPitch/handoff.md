@@ -1,5 +1,18 @@
 # propPitch HANDOFF -- read with ../../HANDOFF.md, rewrite in place
 
+## 2026-12-17: stacked motors (two motors, blades on the top one)
+
+Code committed, unit tests pass, **not yet flown**. Before: the model used only the blade motor's rpm (about
+half the real speed when stacked). Now `bladeModel.couple` sums the coaxial motors under each blade disc (sense
+from `rotateCounterClockwise` vs `inverted`, Assembly-CSharp `OnVisualizeServo`); torque cap = the chain's least.
+
+Next: bench test, the Electric Warbird on two launch clamps (crafts `saves/craft/SPH/Rig{Single,Stack,Counter}`):
+`kspfarm start ksp0`, then `./propPitch/tools/benchRig.py --instance 0 --rig single|stack|counter`, read with
+`propPitch/tools/probesum.py`. Check: rigs build and clamp, `rotor N stacked:` line reads 2x (stack) and 0x
+(counter), J x mass follows model (single first: does aerodynamic_force work clamped?), and whether kRPC shows
+the `rotateCounterClockwise` field at all.
+On 12-17 the farm was held by a ~/KSP-UI farmlaunch batch (one instance, exclusive).
+
 This pilot's sections (most recent first). Replace a section rather than append; history goes in journal.md.
 
 ## 2026-11-04: propPitch -- the prop brake's tip limit; props stopped when still; torque counter deleted (fingerprint `ca612601`)

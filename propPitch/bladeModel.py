@@ -188,6 +188,7 @@ class Rotor:
         self.cap = max_torque           # the game's motor limit
         self.max_torque = max_torque    # what the motor delivers (learned)
         self.spin = spin
+        self.gear = 1.0                 # motors stacked under these blades
         self.history = []
         self.clock = 0.0
 
@@ -380,6 +381,20 @@ class PropModel:
         if vals[i] > max(fc, fd):          # the grid point itself (an edge)
             best = grid[i]
         return self.evaluate(best, rpm_targets, v_air, rho, sound)
+
+
+def couple(chain):
+    """``[(rotor, k)]`` for a blade disc's motor and the motors under it,
+    given as ``[(rotor, axis, sense)]`` with the disc's own first: k = +1
+    where the motor turns the same way as the disc's, -1 against it, and a
+    motor on a crossed axis is left out."""
+    _, axis, sense = chain[0]
+    out = []
+    for i, a, s in chain:
+        d = _dot(a, axis) * s * sense
+        if abs(d) > 0.9:
+            out.append((i, 1 if d > 0 else -1))
+    return out
 
 
 def choose_signs(rotors, rpm, rho=1.2, sound=340.0, deploys=(60.0, 75.0, 85.0),
