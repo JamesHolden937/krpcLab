@@ -30,6 +30,11 @@ blades is in `bladeTable.py`, generated from the game's cfgs by
 `tools/bladetable.py` (a test checks it against `testInstances/base`); a
 blade not in it stops START with its name.
 
+**Stacked motors** (a motor standing on another, blades on the top one): each blade disc is modelled at the
+sum of the rpm of its motor and every coaxial motor under it (`bladeModel.couple`; one turning the other way
+subtracts), with the chain's least torque cap. Log: `rotor N stacked: ... = 2 x the rpm limit`. Not flown yet
+(bench: `tools/benchRig.py`, a clamped rig).
+
 **Throttle = RPM limit** (`THROTTLE_RPM`, default on): every tick the
 rotors' `target_rpm` is max(`THROTTLE_RPM_MIN`, throttle x `ROTOR_RPM`),
 written when it moves by `RPM_WRITE_STEP`; the pitch is scored at that
