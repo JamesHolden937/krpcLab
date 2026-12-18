@@ -6,14 +6,13 @@ Code committed, unit tests pass, **not yet flown**. Before: the model used only 
 half the real speed when stacked). Now `bladeModel.couple` sums the coaxial motors under each blade disc (sense
 from `rotateCounterClockwise` vs `inverted`, Assembly-CSharp `OnVisualizeServo`); torque cap = the chain's least.
 
-Next: bench test, the Electric Warbird on two launch clamps (crafts `saves/craft/SPH/Rig{Single,Stack,Counter}`):
-`kspfarm start ksp0`, then `./propPitch/tools/benchRig.py --instance 0 --rig single|stack|counter`, read with
-`propPitch/tools/probesum.py`. Check: rigs build and clamp, `rotor N stacked:` line reads 2x (stack) and 0x
-(counter), J x mass follows model (single first: does aerodynamic_force work clamped?), and whether kRPC shows
-the `rotateCounterClockwise` field at all.
-On 12-17 the farm was held by a ~/KSP-UI farmlaunch batch (one instance, exclusive).
-
-This pilot's sections (most recent first). Replace a section rather than append; history goes in journal.md.
+Bench (12-17, LOG18119-21, rigs from `tools/benchRig.py`): all build and clamp; `stacked:` lines read 2x / 0x.
+**The bottom motor never turns** in my stacked rigs (current_rpm ~0 at target 30, both motors identical fields,
+engaged, unlocked, also with the top motor off); blade spin measured from blade positions = the top motor's
+alone (30 at 30+30). Single rig: 460. Cause unknown: hand-edited craft or the game. `J` reads 0 on a clamped
+craft, so thrust can't be measured on this bench. So the fix is unverified, and where a bottom motor does not
+turn the model (targets = 2 x rpm) is worse than before.
+Next: needs a stacked craft the user built in the editor (.craft) on which the bottom motor does turn.
 
 ## 2026-11-04: propPitch -- the prop brake's tip limit; props stopped when still; torque counter deleted (fingerprint `ca612601`)
 
