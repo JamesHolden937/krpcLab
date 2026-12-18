@@ -111,6 +111,9 @@ class ControlPanel:
         self.body = None
         self.sent = None
         self.stream = None
+        self.epoch_stream = None
+        self.epoch0 = None
+        self._read = None
         if self.svc is None:
             return
         self._body = getattr(self.svc, "panel_body")
@@ -119,7 +122,12 @@ class ControlPanel:
         self.sent = self._specs()
         getattr(self.svc, "panel_open")(
             title, " ".join("%.3f" % x for x in accent), self.sent)
-        self.stream = conn.add_stream(getattr(self.svc, "panel_read"))
+        self._read = getattr(self.svc, "panel_read")
+        self.stream = conn.add_stream(self._read)
+        # The mod's count of scene changes and vessel switches, minus the
+        # ones this autopilot announced (``expect_scene_change``).
+        self.epoch_stream = conn.add_stream(getattr(self.svc, "epoch"))
+        self.epoch0 = self._epoch()
         # Clicks before this panel opened are not presses.
         for cid, value in self._values().items():
             self.seen[cid] = value
@@ -145,7 +153,11 @@ class ControlPanel:
         try:
             got = self.stream()
         except Exception:                               # noqa: BLE001
-            return {}
+            # A dead stream must not make TERMINATE unpressable: ask directly.
+            try:
+                got = self._read()
+            except Exception:                           # noqa: BLE001
+                return {}
         out = {}
         for item in got or ():
             k, _, v = item.partition("=")
@@ -192,8 +204,26 @@ class ControlPanel:
     def start_pressed(self):
         return self.pressed(START)
 
+    def _epoch(self):
+        if self.epoch_stream is None:
+            return None
+        try:
+            return self.epoch_stream()
+        except Exception:                               # noqa: BLE001
+            return None
+
+    def scene_changed(self):
+        """A scene change or vessel switch the autopilot did not announce
+        (to the editor, the space centre, a load): it cannot fly on."""
+        now = self._epoch()
+        if self.epoch0 is None:
+            self.epoch0 = now
+            return False
+        return now is not None and now != self.epoch0
+
     def terminate_pressed(self):
-        return self.pressed(TERMINATE)
+        """TERMINATE clicked, or the scene changed under the autopilot."""
+        return self.pressed(TERMINATE) or self.scene_changed()
 
     def hide_start(self):
         """``--autostart``, or started: the flight is running, so no START."""
@@ -219,11 +249,12 @@ class ControlPanel:
             self.body = body
 
     def close(self):
-        if self.stream is not None:
-            try:
-                self.stream.remove()
-            except Exception:                           # noqa: BLE001
-                pass
+        for st in (self.stream, self.epoch_stream):
+            if st is not None:
+                try:
+                    st.remove()
+                except Exception:                       # noqa: BLE001
+                    pass
         if self.svc is not None:
             try:
                 self._close()

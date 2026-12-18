@@ -45,6 +45,14 @@ class LauncherService:
         self.values = {}
         self.body = ""
         self.open = False
+        self.epoch_count = 0
+
+    def epoch(self):
+        return self.epoch_count
+
+    def scene_change(self):
+        """The player left the flight scene."""
+        self.epoch_count += 1
 
     def _set(self, specs):
         self.controls = list(specs)
