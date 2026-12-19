@@ -372,9 +372,6 @@ namespace KrpcLab
         }
     }
 
-    /// <summary>Counts scene changes and vessel switches for the whole game
-    /// (not only in flight).</summary>
-    [KSPAddon(KSPAddon.Startup.Instantly, true)]
     public static class TestStickState
     {
         public static float pitch, roll, yaw;
@@ -398,6 +395,9 @@ namespace KrpcLab
         }
     }
 
+    /// <summary>Counts scene changes and vessel switches for the whole game
+    /// (not only in flight).</summary>
+    [KSPAddon(KSPAddon.Startup.Instantly, true)]
     public class EpochWatcher : MonoBehaviour
     {
         void Awake()
