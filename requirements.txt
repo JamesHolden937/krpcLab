@@ -1,2 +1,2 @@
-krpc==0.8.0        # the client and the server mod: tools/krpcSetup.sh
+krpc==0.9.0        # the client and the server mod: tools/krpcSetup.sh
 protobuf>=7.36.2

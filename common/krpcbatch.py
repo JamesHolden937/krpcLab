@@ -14,7 +14,7 @@ good one, and the caller's per-call ``except: continue`` becomes ``if r is
 None: continue``.
 
 Only reads with no side effects belong in one batch; a setter cannot be built
-into a call this way (``Client.get_call`` refuses it).
+into a call this way (``Connection.get_call`` refuses it).
 """
 
 
@@ -28,7 +28,7 @@ def batch(conn, calls):
     request = KRPC.Request()
     types = []
     for fn, args in calls:
-        request.calls.append(conn.get_call(fn, *args))
+        request.calls.append(conn.get_call(fn, *args)._message)
         types.append(conn._get_return_type(fn, *args))
     response = conn._session.call(request, False)
     if response.HasField("error"):

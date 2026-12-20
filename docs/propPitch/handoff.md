@@ -1,5 +1,16 @@
 # propPitch HANDOFF -- read with ../../HANDOFF.md, rewrite in place
 
+## 2026-12-20: ported to kRPC 0.9.0 (client + server), **not flown**
+
+Only breaking 0.9.0 change propPitch's code path hit: `Connection.get_call` returns a `Call`, so
+`common/krpcbatch.batch` now appends `call._message`. Everything else (add_stream, `_session.call` hooks in
+rpccount/farmflight, `_transport._socket`, partmodule, PartField) checked against the 0.9.0 client source.
+`krpcSetup.sh` is 0.9.0 (cache `.krpc090/`; its running-game guard now ignores other projects' instances);
+clients in both venvs are 0.9.0, servers already were. Offline suites pass (propPitch 30, common 72).
+Live smoke blocked: `~/minisystem` held the RAM. Next: `./propPitch/tools/propfly.py --instance 0` when the farm
+has room. Other pilots (spaceplane, boosterland, ascent, airplane) not ported (the user flies FAR now): they
+still use removed/changed 0.9.0 API (e.g. `Part.add_force`, `Orbit.orbital_speed`) until rewritten.
+
 ## 2026-12-17: stacked motors (two motors, blades on the top one)
 
 Code committed, unit tests pass, **not yet flown**. Before: the model used only the blade motor's rpm (about
