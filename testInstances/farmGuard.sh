@@ -4,9 +4,10 @@
 # already runs inside one (FARMLAUNCH set: an outer batch script, or a
 # farmlaunch typed by hand).  So every batch, however it was started:
 #   - prints "farmlaunch: ... launch ..." as its first line;
-#   - refuses at once (exit 75) when another batch holds the farm, instead
-#     of queueing behind it -- the farm is one instrument, and two batches on
-#     it would distort each other's timing anyway;
+#   - queues (printing "QUEUED ...") behind another krpcLab batch, and its
+#     `kspfarm start` queues for room on the farm; the start deadline is
+#     paused while kspfarm reports it queued (since 2026-12-20; it refused
+#     with exit 75 before);
 #   - is killed and reported (exit 124) if no flight log (logs/LOG<n>) has
 #     appeared within FARM_START_DEADLINE seconds (default 900: a farm restart
 #     plus the first save load fit well inside it).

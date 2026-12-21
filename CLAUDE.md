@@ -173,9 +173,10 @@ rather than a stored plan.
 # `kspfarm stop --all` when the suite has to run or the session ends.  An idle
 # lease stops itself after 30 min (`--ttl 2h` if you will be away).
 # Every batch script runs under farmlaunch (testInstances/farmGuard.sh); it runs
-# beside your own leases and may restart them.  Exit 75 = another batch or
-# another session's lease holds the farm (launch after its notice, never a wait loop on
-# its name); 124 = no LOG<n> within 900 s.  Never wait for the bundle or the
+# beside your own leases and may restart them.  It queues behind another
+# krpcLab batch and for room on the farm ("QUEUED", gives up after 2 h with
+# exit 75; never write your own wait loop); 124 = no LOG<n> within 900 s
+# (time spent queued does not count).  Never wait for the bundle or the
 # post-commit hook: bundle.ensure() waits on its lock.
 #
 # **Six instances (0-5), and never beside the test suite.**  Six put 8-13 GB
